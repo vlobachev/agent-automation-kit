@@ -1,0 +1,33 @@
+name: CI
+
+# Minimal, self-validating CI for this template repo.
+# It lints the kit's own shell scripts so contributor changes can't
+# silently break the automation (install-skills, safe-merge, worktree
+# bootstrap). Ubuntu runners ship shellcheck, so no third-party action
+# is required. Extend this with your project's real build/test jobs.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  shellcheck:
+    name: shellcheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lint tracked shell scripts
+        run: |
+          set -euo pipefail
+          mapfile -t scripts < <(git ls-files '*.sh')
+          if [ ${#scripts[@]} -eq 0 ]; then
+            echo "No shell scripts tracked — nothing to lint."
+            exit 0
+          fi
+          printf 'Linting %d script(s):\n' "${#scripts[@]}"
+          printf '  %s\n' "${scripts[@]}"
+          shellcheck -S warning "${scripts[@]}"

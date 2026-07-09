@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "env": {
+    "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": "40",
+    "CLAUDE_VERBOSE": "1"
+  },
+  "worktree": {
+    "symlinkDirectories": [
+      "app/.venv",
+      "app/frontend/node_modules"
+    ]
+  },
+  "hooks": {
+    "WorktreeCreate": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR/scripts/wt-bootstrap-symlinks.sh\"",
+            "timeout": 30,
+            "statusMessage": "Symlinking shared resources into worktree…"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "EnterWorktree",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR/scripts/wt-bootstrap-symlinks.sh\"",
+            "timeout": 30,
+            "statusMessage": "Symlinking shared resources into worktree…"
+          }
+        ]
+      }
+    ]
+  }
+}

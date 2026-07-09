@@ -1,0 +1,26 @@
+/.idea/
+/.qodo/
+
+# Third-party skills are NOT committed — they are fetched by
+# scripts/install-skills.sh from their upstream repos. Only this repo's
+# OWN custom skills live under .claude/skills/ in git.
+.claude/skills/caveman/
+.claude/skills/tdd/
+.claude/skills/diagnose/
+.claude/skills/to-issues/
+.claude/skills/handoff/
+.claude/skills/dockerfile-generator/
+.claude/skills/dockerfile-validator/
+.claude/skills/github-actions-generator/
+.claude/skills/github-actions-validator/
+.claude/skills/review-pr/
+.claude/skills/react-best-practices/
+.claude/skills/react-composition-patterns/
+.claude/skills/tailwind-v4-shadcn/
+.claude/skills/modern-python/
+
+# Local settings (allowlist) — copy from the .example
+.claude/settings.local.json
+
+# Worktrees scratch space
+.claude/worktrees/
