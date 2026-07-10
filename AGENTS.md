@@ -134,7 +134,7 @@ does not measurably advance the north-star, deprioritise it.
 │   ├── test.yml                  # PR checks
 │   └── deploy.yml                # deploy on push to dev
 ├── .claude/
-│   ├── agents/                   # Agent definitions (source of truth) — 11 agents
+│   ├── agents/                   # Agent definitions (source of truth) — 12 agents
 │   │   ├── architect.md          # System design (fable/high)
 │   │   ├── reviewer.md           # PR review (opus/high)
 │   │   ├── product-manager.md    # Backlog / scope / kill criteria (opus/high)
@@ -146,6 +146,7 @@ does not measurably advance the north-star, deprioritise it.
 │   │   ├── devops.md             # CI/CD, Docker (sonnet/medium)
 │   │   ├── project-manager.md    # Sequencing / throughput (sonnet/medium)
 │   │   ├── triage.md             # Quick tasks (haiku/low)
+│   │   ├── merge-guard.md         # Wait-for-CI + merge gatekeeper (haiku/low)
 │   │   └── COWORK-PROMPTS.md
 │   ├── skills/                   # Skills (own = committed; third-party = gitignored)
 │   └── settings.json             # hooks + autocompact + symlinkDirectories
@@ -170,7 +171,9 @@ does not measurably advance the north-star, deprioritise it.
 1. Tasks live as GitHub Issues, filed by humans (mobile/web) or by agents discovering follow-ups.
 2. An agent or human picks up a `ready` issue, claims it (swap label `ready` → `in-progress`), and works it.
 3. PR is opened against `dev`; CI runs (`test.yml`).
-4. The PR author merges when CI is green. Agents merge their own PRs — they have
+4. The PR author merges when CI is green — or delegates the wait-for-CI-then-merge
+   step to the cheap `merge-guard` agent so the orchestrator isn't stuck polling.
+   Agents merge their own PRs — they have
    multi-domain competence and are trusted to make the call, **but only after
    verifying CI is actually green by inspecting the logs**. "I think it should
    pass" is not verification.
@@ -246,6 +249,7 @@ live in `.claude/agents/*.md` (committed; Claude Code reads them directly).
 | CI/CD, Docker, workflow, deploy | `devops` | sonnet | medium | Infrastructure changes |
 | Task pool hygiene, sequencing, throughput, dependencies | `project-manager` | sonnet | medium | Coordination across parallel agents |
 | Labeling, routing, typos, formatting | `triage` | haiku | low | Don't waste tokens on simple tasks |
+| Wait for CI, then merge / escalate the PR | `merge-guard` | haiku | low | Frees the orchestrator from polling; escalates real failures |
 
 > Add domain-specific agents of your own as needed (e.g. a researcher for a
 > math-heavy module, a data-quality specialist). Keep the model/effort discipline.

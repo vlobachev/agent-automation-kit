@@ -63,10 +63,10 @@ agent-automation-kit/
 ├── AGENTS.md                    ← project constitution (adapt to yours);
 │                                   CLAUDE.md is a symlink to it for tool compat
 ├── .claude/
-│   ├── agents/                  ← 11 universal subagents + COWORK-PROMPTS
+│   ├── agents/                  ← 12 universal subagents + COWORK-PROMPTS
 │   │   ├── architect.md  coder.md  debugger.md  devops.md  frontend.md
 │   │   ├── product-manager.md  project-manager.md  reviewer.md  triage.md
-│   │   ├── designer.md  investor.md
+│   │   ├── designer.md  investor.md  merge-guard.md
 │   │   └── COWORK-PROMPTS.md
 │   ├── skills/                  ← MY OWN custom skills (committed here)
 │   │   ├── event-driven-patterns/  async / pub-sub / CQRS architecture
