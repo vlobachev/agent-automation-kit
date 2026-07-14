@@ -14,6 +14,13 @@ Validates:
     containing a `name` key.
   - Every skill name listed in an agent's `skills:` frontmatter list
     corresponds to an existing directory under .claude/skills/.
+  - No skill listed in an agent's `skills:` preload list has
+    `disable-model-invocation: true` in its own SKILL.md. Claude Code
+    can't preload a skill that isn't model-invocable — it silently skips
+    it and logs a warning to the debug log instead of failing loudly, so
+    this is exactly the kind of mistake that needs a guardrail rather
+    than relying on someone reading the docs closely. See
+    docs/skills-and-agents.md.
   - .claude/settings.json parses as valid JSON.
 
 Exits non-zero with a clear, file-identified error message on any violation.
@@ -73,6 +80,27 @@ def parse_frontmatter(path: Path) -> dict:
 def main() -> int:
     errors: list[str] = []
 
+    # --- skills/*/SKILL.md ---------------------------------------------
+    # Parsed before agents/*.md so the agent loop below can cross-check
+    # each preloaded skill's disable-model-invocation flag.
+    skill_files = sorted(SKILLS_DIR.glob("*/SKILL.md"))
+    if not skill_files:
+        errors.append(f"{SKILLS_DIR}: no SKILL.md files found")
+
+    skill_data: dict[str, dict] = {}  # skill directory name -> frontmatter
+    for skill_path in skill_files:
+        skill_dir_name = skill_path.parent.name
+        try:
+            data = parse_frontmatter(skill_path)
+        except ValueError as exc:
+            errors.append(str(exc))
+            continue
+
+        if "name" not in data:
+            errors.append(f"{skill_path}: frontmatter is missing required 'name' key")
+
+        skill_data[skill_dir_name] = data
+
     # --- agents/*.md ---------------------------------------------------
     # COWORK-PROMPTS.md is copy-paste prompt material, not an agent definition
     # (no frontmatter expected) — exclude it from this check.
@@ -107,21 +135,18 @@ def main() -> int:
                     f"{agent_path}: skills entry {skill_name!r} does not match a directory "
                     f"under {SKILLS_DIR.relative_to(REPO_ROOT)}/"
                 )
+                continue
 
-    # --- skills/*/SKILL.md -----------------------------------------------
-    skill_files = sorted(SKILLS_DIR.glob("*/SKILL.md"))
-    if not skill_files:
-        errors.append(f"{SKILLS_DIR}: no SKILL.md files found")
-
-    for skill_path in skill_files:
-        try:
-            data = parse_frontmatter(skill_path)
-        except ValueError as exc:
-            errors.append(str(exc))
-            continue
-
-        if "name" not in data:
-            errors.append(f"{skill_path}: frontmatter is missing required 'name' key")
+            preloaded = skill_data.get(skill_name)
+            if preloaded is not None and preloaded.get("disable-model-invocation") is True:
+                errors.append(
+                    f"{agent_path}: preloads skill {skill_name!r} via 'skills:', but "
+                    f".claude/skills/{skill_name}/SKILL.md sets "
+                    f"'disable-model-invocation: true' — Claude Code cannot preload a "
+                    f"skill that isn't model-invocable; it silently skips it and logs "
+                    f"a debug warning instead. Remove disable-model-invocation from the "
+                    f"skill, or drop it from this agent's skills: list."
+                )
 
     # --- settings.json -----------------------------------------------------
     if not SETTINGS_FILE.is_file():

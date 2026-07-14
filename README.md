@@ -77,9 +77,9 @@ agent-automation-kit/
 │   │   ├── coolify-debug/          Coolify deploy-platform debugging
 │   │   └── proxmox-debug/          Proxmox host/container debugging
 │   │   (third-party skills are NOT committed — see below; see
-│   │   docs/skills-and-agents.md for how most of the above are scoped out
-│   │   of the main session's per-turn context and preloaded into their
-│   │   owner subagent instead)
+│   │   docs/skills-and-agents.md for how most of the above are preloaded
+│   │   into their owner subagent via `skills:` — a depth/speed win, not a
+│   │   main-session context reduction)
 │   ├── settings.json            ← hooks + autocompact + symlinkDirectories
 │   └── settings.local.json.example  permissions allowlist (replace hostnames!)
 ├── docs/
@@ -107,15 +107,18 @@ committed — they're pulled by `scripts/install-skills.sh` from public repos
 and which skills come from where. This keeps the repo free of vendored copies
 you don't own; run the script to hydrate them locally (they're gitignored).
 
-**Every skill's description loads into the main session's system prompt on
-every turn** — a fully-hydrated repo (7 committed + ~14 third-party) pays that
-tax ~21 times over, for skills the orchestrator mostly never invokes itself
-(it delegates to subagents instead). See
-[`docs/skills-and-agents.md`](docs/skills-and-agents.md) for the two
-mechanisms that scope this down: hiding a skill's description from the main
-session (`disable-model-invocation`) while preloading its full body into the
-one subagent that owns it (`skills:` on the agent), plus the `enabledPlugins`
-knob for marketplace plugin catalogs.
+**Every model-invocable skill's description loads into the main session's
+system prompt on every turn** — a fully-hydrated repo (7 committed + ~14
+third-party) pays that cost ~21 times over. This is unavoidable for any
+skill an agent can invoke on its own; it is NOT something `skills:`
+preloading fixes (preloading buys a subagent depth, not the orchestrator a
+smaller prompt), and `disable-model-invocation` only helps by making a
+skill human-only — which also makes it unpreloadable, a combination that
+fails silently if you get it wrong. See
+[`docs/skills-and-agents.md`](docs/skills-and-agents.md) for what each
+mechanism actually does, and `enabledPlugins` in `.claude/settings.json`
+for the lever that does shrink the main session's prompt (disabling
+marketplace plugin catalogs you don't need).
 
 ---
 

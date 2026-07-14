@@ -1,6 +1,5 @@
 ---
 name: prod-debug
-disable-model-invocation: true
 description: >
   Use when diagnosing a live production (or dev-environment) issue on your app —
   high load, 500s, hung/runaway workers, a deploy gone wrong, "the site is
