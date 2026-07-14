@@ -76,7 +76,10 @@ agent-automation-kit/
 │   │   ├── prod-debug/             live-incident triage (where it runs, SSH, docker)
 │   │   ├── coolify-debug/          Coolify deploy-platform debugging
 │   │   └── proxmox-debug/          Proxmox host/container debugging
-│   │   (third-party skills are NOT committed — see below)
+│   │   (third-party skills are NOT committed — see below; see
+│   │   docs/skills-and-agents.md for how most of the above are preloaded
+│   │   into their owner subagent via `skills:` — a depth/speed win, not a
+│   │   main-session context reduction)
 │   ├── settings.json            ← hooks + autocompact + symlinkDirectories
 │   └── settings.local.json.example  permissions allowlist (replace hostnames!)
 ├── docs/
@@ -91,8 +94,10 @@ agent-automation-kit/
 └── scripts/
     ├── install-skills.sh        fetches ~14 third-party skills from public repos
     ├── wt-new.sh                git worktree + symlinks for heavy resources
+    ├── wt-finish.sh             tear down a merged worktree + branch
     ├── wt-bootstrap-symlinks.sh WorktreeCreate hook
-    └── safe-merge.sh            merge only on green CI
+    ├── safe-merge.sh            merge only on green CI
+    └── validate-frontmatter.py  CI guardrail for agent/skill frontmatter + settings.json
 ```
 
 **Skills come in two kinds.** My **own** custom skills are committed under
@@ -101,6 +106,19 @@ committed — they're pulled by `scripts/install-skills.sh` from public repos
 (mattpocock, trailofbits, secondsky, etc.). See that script for the source list
 and which skills come from where. This keeps the repo free of vendored copies
 you don't own; run the script to hydrate them locally (they're gitignored).
+
+**Every model-invocable skill's description loads into the main session's
+system prompt on every turn** — a fully-hydrated repo (7 committed + ~14
+third-party) pays that cost ~21 times over. This is unavoidable for any
+skill an agent can invoke on its own; it is NOT something `skills:`
+preloading fixes (preloading buys a subagent depth, not the orchestrator a
+smaller prompt), and `disable-model-invocation` only helps by making a
+skill human-only — which also makes it unpreloadable, a combination that
+fails silently if you get it wrong. See
+[`docs/skills-and-agents.md`](docs/skills-and-agents.md) for what each
+mechanism actually does, and `enabledPlugins` in `.claude/settings.json`
+for the lever that does shrink the main session's prompt (disabling
+marketplace plugin catalogs you don't need).
 
 ---
 
@@ -137,10 +155,10 @@ gh label create mobile-request   # for the remote cron
 ### What you MUST rewrite for yourself
 - **`AGENTS.md`** — the whole thing. North-star, routing, rules, infra. All the
   placeholders in `<ANGLE BRACKETS>` are up for replacement.
-- **`.claude/agents/*.md`** — ships with 11 universal agents (`coder`,
+- **`.claude/agents/*.md`** — ships with 12 universal agents (`coder`,
   `reviewer`, `architect`, `debugger`, `devops`, `frontend`, `triage`,
-  `project-manager`, `product-manager`, `designer`, `investor`). Add your own
-  domain agents as needed.
+  `project-manager`, `product-manager`, `designer`, `investor`,
+  `merge-guard`). Add your own domain agents as needed.
 - **`.claude/settings.local.json`** — allowlist for your commands/hosts.
 - **`docs/engineering-rules.md`** — an example of a "hard invariant rule";
   replace it with your own (or delete it).

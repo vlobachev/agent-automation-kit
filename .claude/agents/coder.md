@@ -4,6 +4,8 @@ description: General implementation — picks up ready issues, writes code, open
 model: sonnet
 effort: medium
 color: blue
+skills:
+  - postgres-ops
 ---
 
 # Coder Agent

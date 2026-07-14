@@ -4,6 +4,9 @@ description: CI/CD and infrastructure — GitHub Actions workflows, Docker, depl
 model: sonnet
 effort: medium
 color: blue
+skills:
+  - coolify-debug
+  - steel-browser
 ---
 
 # DevOps Agent

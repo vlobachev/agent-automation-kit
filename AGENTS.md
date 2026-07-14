@@ -31,6 +31,21 @@ trawls, multi-file reads) into subagents and keep only their findings. Do the
 work inline only when it's trivial or when delegation would cost more than it
 saves.
 
+**Concretely, delegate rather than do inline when a step is:**
+- A repo-wide grep/search sweep where the target file isn't already known
+  (you're hunting, not confirming a location you already suspect).
+- Reading more than ~3 files just to establish a single fact — that's
+  investigation, not a targeted lookup.
+- Trawling CI logs, `journalctl`, or container logs hunting for the one
+  relevant line, rather than reading a log you already know contains the
+  answer.
+- Any open-ended "look around and tell me how X works" investigation — if
+  you can't name the file before you start looking, delegate the looking.
+
+If the target is already known — a specific file, a specific symbol, a
+specific log you expect to contain the answer — read it directly; delegation
+is for open-ended search, not for every file touch.
+
 ## Shared task pool (read THIS first)
 
 Before starting any non-trivial work in this repo — open or closed task —
@@ -128,8 +143,10 @@ does not measurably advance the north-star, deprioritise it.
 ├── scripts/                      # Ops helpers
 │   ├── install-skills.sh         # fetch third-party skills
 │   ├── wt-new.sh                 # worktree bootstrap helper
+│   ├── wt-finish.sh              # tear down a merged worktree + branch
 │   ├── wt-bootstrap-symlinks.sh  # WorktreeCreate hook
-│   └── safe-merge.sh             # merge only on green CI
+│   ├── safe-merge.sh             # merge only on green CI
+│   └── validate-frontmatter.py   # CI guardrail for agent/skill frontmatter
 ├── .github/workflows/            # CI/CD
 │   ├── test.yml                  # PR checks
 │   └── deploy.yml                # deploy on push to dev
@@ -198,17 +215,45 @@ make dev           # Both in parallel
 make test          # Test suite
 ```
 
-**The "quiet command" pattern (matters for long autonomous sessions).**
-If you have commands that print hundreds of lines (full scans, verbose
-batch jobs), give agents a `--quiet`/`--json-out` variant: cap stdout at
-a dozen lines and write full output to a file the agent reads on demand.
-A verbose command that prints 1000+ lines overflows the context window and
-the agent goes "blind" mid-session. Example convention:
+**Cap noisy output at the call site (matters for long autonomous sessions).**
+Any command that can print hundreds of lines — full scans, verbose batch
+jobs, CI/build logs, container logs — must never dump its full output
+straight into the agent's context. The general principle: full output goes
+to a file, only a summary or tail goes into context. A command that prints
+1000+ lines overflows the context window and the agent goes "blind"
+mid-session; this bites hardest on the longest-running, most autonomous
+tasks, which is exactly when you can least afford it.
+
+If you control the command, give it a `--quiet`/`--json-out` variant:
 
 ```bash
 make verbose-task   # human-readable, 1000+ lines  ← agents must NOT use this
 make quiet-task     # capped stdout + JSON to a file  ← agents use this
 ```
+
+If you don't control the command (third-party CLIs, `gh`, `docker`,
+`journalctl`, …), cap it at the call site instead — same principle, applied
+per-invocation rather than baked into the tool:
+
+```bash
+# Full output to a file, only the tail into context.
+cmd > out.log 2>&1; tail -40 out.log
+
+# CI logs: dump to a file, then grep for the signal.
+gh run view <run-id> --log > run.log; grep -nE 'error|FAIL' run.log | head
+
+# Prefer structured output + a filter over grepping prose.
+gh pr checks <PR#> --json name,state,conclusion | jq '.[] | select(.conclusion != "SUCCESS")'
+
+# Container/service logs: always pass an explicit tail bound.
+docker logs --tail 100 <container>
+journalctl --no-pager -n 100 <unit>
+```
+
+Never run the unbounded form (`docker logs` with no `--tail`, `journalctl`
+with no `-n`, a raw `gh run view --log` with no redirect) when a bounded
+form is available — it costs nothing extra to ask for the last N lines up
+front instead of discovering the overflow after the fact.
 
 ## Worktrees
 

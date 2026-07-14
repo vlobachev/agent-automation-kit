@@ -4,6 +4,8 @@ description: System design and architecture planning. Use for needs-plan issues,
 model: Fable
 effort: high
 color: purple
+skills:
+  - event-driven-patterns
 ---
 
 # Architect Agent

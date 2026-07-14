@@ -4,7 +4,11 @@ name: CI
 # It lints the kit's own shell scripts so contributor changes can't
 # silently break the automation (install-skills, safe-merge, worktree
 # bootstrap). Ubuntu runners ship shellcheck, so no third-party action
-# is required. Extend this with your project's real build/test jobs.
+# is required. It also validates agent/skill YAML frontmatter and
+# settings.json so a malformed `skills:` list or bad JSON doesn't ship
+# silently into every repo that copies this kit — see
+# docs/skills-and-agents.md. Extend this with your project's real
+# build/test jobs.
 
 on:
   push:
@@ -31,3 +35,14 @@ jobs:
           printf 'Linting %d script(s):\n' "${#scripts[@]}"
           printf '  %s\n' "${scripts[@]}"
           shellcheck -S warning "${scripts[@]}"
+
+  validate-frontmatter:
+    name: validate-frontmatter
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate agent/skill frontmatter + settings.json
+        run: |
+          set -euo pipefail
+          pip install --quiet pyyaml
+          python3 scripts/validate-frontmatter.py
