@@ -1,5 +1,6 @@
 ---
 name: event-driven-patterns
+disable-model-invocation: true
 description: >
   Foundational event-driven architecture patterns for real-time data systems.
   Use when designing async pipelines, real-time updates, cache invalidation,

@@ -1,5 +1,6 @@
 ---
 name: postgres-ops
+disable-model-invocation: true
 description: >
   Use when adding indexes, writing migrations, optimising queries, or designing
   schema / views / functions on Postgres in this repo. Covers safe online DDL

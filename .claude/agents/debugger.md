@@ -4,6 +4,9 @@ description: Production issue diagnosis — error analysis, log investigation, r
 model: sonnet
 effort: high
 color: orange
+skills:
+  - proxmox-debug
+  - prod-debug
 ---
 
 # Debugger Agent

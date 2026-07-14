@@ -1,5 +1,6 @@
 ---
 name: steel-browser
+disable-model-invocation: true
 description: >
   Drive the self-hosted Steel CDP browser on the home LAN to visually verify a
   rendered page (your app's dev/prod URL, or any URL) — navigate, full-page

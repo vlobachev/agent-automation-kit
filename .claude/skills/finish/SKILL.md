@@ -8,8 +8,11 @@ argument-hint: "[branch-or-worktree] [--force] [--all] [--dry-run] [--base <bran
 
 Wraps `scripts/wt-finish.sh` so the user can clean up a worktree+branch in one
 command after the PR is merged. The script removes the worktree, deletes the
-local **and** remote branch, and prunes — refusing the main checkout, dirty
-trees, and unmerged branches unless `--force`. Merge is checked against the base
+local **and** remote branch, and prunes. It refuses the main checkout and the
+worktree the session is currently standing in unconditionally (`--force`
+does not override either — there's nothing sane to do with them). It refuses
+dirty trees and unmerged branches too, but `--force` overrides both of those
+once you've confirmed the PR merged. Merge is checked against the base
 branch, which defaults to `dev` (override with `--base main`).
 
 **User input:**

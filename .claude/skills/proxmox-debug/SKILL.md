@@ -1,5 +1,6 @@
 ---
 name: proxmox-debug
+disable-model-invocation: true
 description: >-
   Debug Proxmox VE node/cluster incidents — hangs/freezes, unexpected
   reboots, lost quorum, corosync errors, "node went down / cluster hung",

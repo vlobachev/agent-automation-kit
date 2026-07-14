@@ -10,6 +10,7 @@
       "app/frontend/node_modules"
     ]
   },
+  "enabledPlugins": {},
   "hooks": {
     "WorktreeCreate": [
       {

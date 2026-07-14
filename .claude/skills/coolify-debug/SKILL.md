@@ -1,5 +1,6 @@
 ---
 name: coolify-debug
+disable-model-invocation: true
 description: >
   Debug and operate a self-hosted Coolify instance via the coolify CLI and
   SSH. Use when deployments fail, a Coolify-managed service is down or
