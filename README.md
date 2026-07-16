@@ -25,7 +25,7 @@ the agent starts asking questions or stalling.
 | 2 | **`AGENTS.md` as the constitution** | Goal, rules, the right to self-merge, the "decide yourself, don't ask" policy | `AGENTS.md` |
 | 3 | **Specialized subagents + routing** | The right model for the task (haiku on trivia, opus on architecture) — cheap and deep at the same time | `.claude/agents/*.md` (committed) |
 | 4 | **Skills** | Ready-made procedures (TDD, diagnosis, plan→issues, PR review) — the agent doesn't reinvent the process | `.claude/skills/`, `scripts/install-skills.sh` |
-| 5 | **Isolation + safe merge + autocompact** | A worktree per task, a soft gate on red CI, context that doesn't overflow over a long session | `.claude/settings.json`, `scripts/wt-*.sh`, `scripts/safe-merge.sh` |
+| 5 | **Isolation + deterministic guardrails + safe merge + autocompact** | A worktree per task, local policy checks, a soft gate on red CI, and context that doesn't overflow over a long session | `.claude/settings.json`, `scripts/hook-policy.py`, `scripts/wt-*.sh`, `scripts/safe-merge.sh` |
 
 And on top — **(6) a remote runner** (`docs/remote-agents/`): the same loop, but
 kicked off by cron in Anthropic's cloud. Throw an issue from your phone → the
@@ -85,6 +85,7 @@ agent-automation-kit/
 ├── docs/
 │   ├── agent-task-pool.md       ← the task-pool PROTOCOL (read this first)
 │   ├── engineering-rules.md     example of a hard domain rule
+│   ├── guardrail-hooks.md       deterministic local policy + syntax checks
 │   ├── safe-merge.md            soft gate on red CI
 │   ├── worktree-bootstrap.md    how shared resources are handed to a worktree
 │   └── remote-agents/           ← the REMOTE loop (cron in the cloud)
@@ -96,6 +97,7 @@ agent-automation-kit/
     ├── wt-new.sh                git worktree + symlinks for heavy resources
     ├── wt-finish.sh             tear down a merged worktree + branch
     ├── wt-bootstrap-symlinks.sh WorktreeCreate hook
+    ├── hook-policy.py           deterministic PreToolUse/PostToolUse policy hook
     ├── safe-merge.sh            merge only on green CI
     └── validate-frontmatter.py  CI guardrail for agent/skill frontmatter + settings.json
 ```
