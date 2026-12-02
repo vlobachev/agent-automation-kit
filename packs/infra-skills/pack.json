@@ -1,0 +1,7 @@
+{
+  "id": "infra-skills",
+  "title": "Infra debug skills",
+  "description": "Generic, vendor-neutral debugging skills for services and hosts.",
+  "asks": [],
+  "files-root": "files"
+}

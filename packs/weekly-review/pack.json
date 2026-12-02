@@ -1,0 +1,10 @@
+{
+  "id": "weekly-review",
+  "title": "Weekly review",
+  "description": "North-star scorecard and delivery metrics computed with gh.",
+  "asks": [
+    "SCORECARD_METRIC",
+    "WEEKLY_REVIEW_DAY"
+  ],
+  "files-root": "files"
+}

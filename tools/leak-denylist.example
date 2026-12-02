@@ -1,0 +1,29 @@
+# Private leak denylist: format reference. FAKE entries only.
+#
+# Keep your REAL file OUTSIDE every repository (for example /path/to/denylist.txt)
+# and pass it by path: tools/install-git-hooks.sh --denylist FILE,
+# tools/publish-public.sh --denylist FILE. Never commit it.
+#
+# Line types (blank lines and lines starting with # are ignored):
+#   literal text      case-insensitive substring match
+#   re:<regex>        regular expression
+#   allow:<glob>      files matching the glob are exempt from the denylist
+#
+# What to list: company names, product and project names, domains, hostnames,
+# people (full names, handles), internal tool and service names, customer names,
+# account or tenant ids, and anything else you would be unhappy to see public.
+
+# company / product
+acme-corp
+re:\bexample-project\w*
+
+# domain / host
+acme-corp.example
+re:\bbuild-?host-\d+\b
+
+# person / internal tool
+Jane Doe
+internal-deploy-tool
+
+# files that legitimately mention a listed word (for example the license holder)
+allow:LICENSE

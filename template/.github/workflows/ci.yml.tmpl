@@ -1,0 +1,142 @@
+name: ci
+# Rendered from the kit template. `if:` conditions are bare expressions; all
+# other GitHub expressions are written with the kit's literal-brace escape.
+#
+# Shape: route -> (lint, test shards) -> required. `required` is the ONLY check
+# to mark as required in branch protection / the merge queue ruleset.
+# Action versions below are exact tags; pin each to a full commit SHA before
+# relying on them (supply-chain hygiene), keeping the tag in a trailing comment.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled, ready_for_review]
+  merge_group:
+    types: [checks_requested]
+  push:
+    branches: [{{DEFAULT_BRANCH}}]
+{{#if DEPLOY_TARGET=gitops}}
+    # The release bot rewrites only the pin files; skipping them prevents a CI -> release -> CI loop.
+    paths-ignore: ['{{PIN_FILE}}', '{{DEV_PIN_FILE}}']
+{{/if}}
+  schedule:
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+# A newer head of the same PR supersedes the stale run; push, schedule, dispatch
+# and merge_group runs get a unique group so none is cancelled or replaced.
+concurrency:
+  group: ${{"{{"}} github.workflow }}-${{"{{"}} github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{"{{"}} github.event_name == 'pull_request' }}
+jobs:
+  route:
+    # Decides which jobs have work and which tests a change can affect.
+    # Fails closed: anything uncertain means "run everything".
+{{#if RUNNER_LABEL=ubuntu-latest}}
+    runs-on: {{RUNNER_LABEL}}
+{{else}}
+    # Self-hosted runner: never execute fork-controlled code on it.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: {{RUNNER_LABEL}}
+{{/if}}
+    timeout-minutes: {{CI_JOB_MINUTES}}
+    outputs:
+      lint: ${{"{{"}} steps.route.outputs.lint }}
+      test: ${{"{{"}} steps.route.outputs.test }}
+      tests: ${{"{{"}} steps.route.outputs.tests }}
+      matrix: ${{"{{"}} steps.route.outputs.matrix }}
+      shard_total: ${{"{{"}} steps.route.outputs.shard_total }}
+    steps:
+      - uses: actions/checkout@v4.2.2 # pin to a commit SHA
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Select job scope and affected tests
+        id: route
+        env:
+          SHARD_TOTAL: '{{SHARDS}}'
+        run: python3 scripts/ci_route.py
+
+  lint:
+    needs: route
+{{#if RUNNER_LABEL=ubuntu-latest}}
+    if: needs.route.outputs.lint == 'true'
+{{else}}
+    if: needs.route.outputs.lint == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+{{/if}}
+    runs-on: {{RUNNER_LABEL}}
+    timeout-minutes: {{CI_JOB_MINUTES}}
+    steps:
+      - uses: actions/checkout@v4.2.2 # pin to a commit SHA
+        with:
+          persist-credentials: false
+{{#if LANG_PRIMARY=python}}
+      - uses: actions/setup-python@v5.6.0 # pin to a commit SHA; set python-version to your project's
+        with:
+          python-version: '3.x'
+{{/if}}
+      - name: Install
+        run: {{INSTALL_CMD}}
+      - name: Lint
+        run: {{LINT_CMD}}
+
+  test:
+    needs: route
+{{#if RUNNER_LABEL=ubuntu-latest}}
+    if: needs.route.outputs.test == 'true'
+{{else}}
+    if: needs.route.outputs.test == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+{{/if}}
+    runs-on: {{RUNNER_LABEL}}
+    timeout-minutes: {{CI_JOB_MINUTES}}
+    # {{SHARDS}} shards at most keep each job inside the time budget; route
+    # starts fewer when the selection has fewer files.
+    strategy:
+      fail-fast: false
+      matrix: ${{"{{"}} fromJSON(needs.route.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4.2.2 # pin to a commit SHA
+        with:
+          persist-credentials: false
+{{#if LANG_PRIMARY=python}}
+      - uses: actions/setup-python@v5.6.0 # pin to a commit SHA; set python-version to your project's
+        with:
+          python-version: '3.x'
+{{/if}}
+      - name: Select this shard's test files
+        id: shard
+        env:
+          SUITE_TESTS: ${{"{{"}} needs.route.outputs.tests }}
+          SHARD_INDEX: ${{"{{"}} matrix.shard }}
+          SHARD_TOTAL: ${{"{{"}} needs.route.outputs.shard_total }}
+        run: python3 scripts/ci_shard.py
+      - name: Install
+        if: steps.shard.outputs.empty != 'true'
+        run: {{INSTALL_CMD}}
+      - name: Run tests
+        if: steps.shard.outputs.empty != 'true'
+        env:
+          SHARD_TESTS: ${{"{{"}} steps.shard.outputs.tests }}
+        # The test command must accept test file paths as trailing arguments.
+        run: {{TEST_CMD}} $SHARD_TESTS
+
+  # The single required check. Runs on the cheapest hosted runner, always, so a
+  # skipped or cancelled upstream job can never read as a pass.
+  required:
+    needs: [route, lint, test]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every needed job
+        env:
+          ROUTE: ${{"{{"}} needs.route.result }}
+          RUN_LINT: ${{"{{"}} needs.route.outputs.lint }}
+          RUN_TEST: ${{"{{"}} needs.route.outputs.test }}
+          LINT: ${{"{{"}} needs.lint.result }}
+          TEST: ${{"{{"}} needs.test.result }}
+        run: |
+          set -eu
+          [ "$ROUTE" = success ] || { echo "route did not succeed ($ROUTE); fork PRs need a maintainer to push the branch" >&2; exit 1; }
+          if [ "$RUN_LINT" = true ]; then [ "$LINT" = success ] || { echo "lint: $LINT" >&2; exit 1; }; fi
+          if [ "$RUN_TEST" = true ]; then [ "$TEST" = success ] || { echo "test: $TEST" >&2; exit 1; }; fi
+          echo "all required jobs passed"

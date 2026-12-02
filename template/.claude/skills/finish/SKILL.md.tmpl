@@ -1,0 +1,63 @@
+---
+name: finish
+description: Finish the current (or a named) git worktree once its PR is merged — remove the worktree, delete the local and remote branch, prune, and return the session to the main checkout. Wraps scripts/wt-finish.sh.
+argument-hint: "[branch-or-worktree] [--force] [--all] [--dry-run] [--base <branch>]"
+---
+
+# /finish — tear down a finished worktree
+
+Wraps `scripts/wt-finish.sh`: removes the worktree, deletes the local **and**
+remote branch, prunes. It always refuses the main checkout and the worktree the
+session is standing in (`--force` does not override that). It also refuses
+dirty trees and unmerged branches; `--force` overrides those two only after you
+have confirmed the PR merged. Merge is checked against the base branch,
+default `{{DEFAULT_BRANCH}}` (override with `--base <branch>`).
+
+**User input:**
+
+```text
+$ARGUMENTS
+```
+
+## What to do
+
+1. **Resolve the target.** A named branch or path wins. Otherwise use the
+   worktree the session is in (`git rev-parse --show-toplevel`, branch from
+   `git rev-parse --abbrev-ref HEAD`). In the main checkout with no argument,
+   ask which worktree, or suggest `--all`.
+
+2. **Dry-run first** and show the result:
+   ```bash
+   scripts/wt-finish.sh <target> --dry-run
+   ```
+   If the branch is **not** merged into the base, stop and say so. Do not pass
+   `--force` unless the user asked for it or confirmed the PR was squash- or
+   rebase-merged. Silently losing unmerged work is the one thing this must never do.
+
+3. **Leave the worktree before deleting it.** If the target is the current
+   worktree, call `ExitWorktree` with `action: "keep"` first (the script does the
+   removal; `remove` would race it). A different worktree needs no exit.
+
+   **Pinned subagent:** a subagent started with `isolation: "worktree"` cannot call
+   `ExitWorktree` (deliberate harness behavior). Do not run `wt-finish.sh` on
+   your own worktree: removing the directory under your live shell leaves later
+   commands in a dangling cwd. Report the PR as merged and stop; the parent
+   session removes the worktree.
+
+4. **Run the teardown** from the main checkout:
+   ```bash
+   scripts/wt-finish.sh <target>
+   ```
+   Pass `--force`, `--all`, `--dry-run`, `--base <branch>` through if supplied.
+
+5. **Report** what was removed and that the session is back in the main
+   checkout. A new OS terminal window cannot be spawned; the clean main
+   checkout is the equivalent.
+
+## Gotchas
+
+- Base defaults to `{{DEFAULT_BRANCH}}`; for a branch that targeted another base, pass `--base`.
+- `--all` sweeps every worktree whose branch is merged (skips dirty ones and the session's own). Dry-run it and show the list first.
+- A remote branch already deleted by the merge is handled cleanly.
+- Detection uses `git merge-base --is-ancestor <branch> origin/<base>`, so a squash or rebase merge may not register. That is when `--force`, after the user confirms the merge, is appropriate.
+- Never work around a refusal by hand; surface the reason.

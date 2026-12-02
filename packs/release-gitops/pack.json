@@ -1,0 +1,11 @@
+{
+  "id": "release-gitops",
+  "title": "Release via GitOps",
+  "description": "Build once, promote the same digest through environments, verify via the version endpoint.",
+  "asks": [
+    "IMAGE_NAME",
+    "REGISTRY_HOST",
+    "VERSION_ENDPOINT"
+  ],
+  "files-root": "files"
+}

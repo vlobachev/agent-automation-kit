@@ -1,0 +1,17 @@
+#!/bin/sh
+# Leak gate (commit-msg): scans the commit message itself. Fails closed.
+set -eu
+
+root=$(git rev-parse --show-toplevel)
+scanner="$root/template/scripts/leak-scan.py"
+denylist=$(git config --get kit.leakDenylist || true)
+
+if [ ! -f "$scanner" ] || [ -z "$denylist" ] || [ ! -f "$denylist" ]; then
+  echo "leak-gate: scanner or denylist missing; run tools/install-git-hooks.sh" >&2
+  exit 1
+fi
+
+if ! python3 -I "$scanner" --denylist "$denylist" --require-denylist "$1"; then
+  echo "leak-gate: COMMIT MESSAGE BLOCKED (see masked findings above)." >&2
+  exit 1
+fi

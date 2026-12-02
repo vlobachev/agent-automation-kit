@@ -1,0 +1,81 @@
+# Agent task pool
+
+{{#if TRACKER=github}}GitHub Issues on `{{REPO_SLUG}}`{{else}}The `{{TRACKER}}` tracker{{/if}} is the single board for who works on what: parallel agent
+sessions and the human. Mutations require AUTONOMOUS mode or an explicit
+current-user request ([modes](agent-modes.md)).
+
+## Labels
+
+| Label | Meaning |
+|---|---|
+| `{{LABEL_READY}}` | Scoped and claimable. |
+| `{{LABEL_IN_PROGRESS}}` | Claimed; the newest `[claim]` comment names the holder. |
+| `{{LABEL_BLOCKED}}` | Waiting on a declared dependency (`Depends on: #N`) or a decision. |
+| `{{LABEL_HUMAN}}` | Needs a person: accounts, credentials, payments, public posts. Stacks on a state label; agents skip it. |
+
+- `{{LABEL_READY}}`, `{{LABEL_IN_PROGRESS}}` and `{{LABEL_BLOCKED}}` are mutually
+  exclusive; exactly one is on every open issue.
+- Why: one state per issue keeps the pool queryable; a missing state is invisible work.
+
+{{#if TRACKER=github}}
+## Read (canonical queries)
+
+`gh` returns 30 items by default and truncates silently. **Always pass
+`--limit 200`** so a cut-off list never reads as the whole pool.
+
+```sh
+gh issue list --state open --label {{LABEL_READY}} --limit 200 --search '-label:{{LABEL_HUMAN}} sort:created-asc'
+gh issue list --state open --label {{LABEL_IN_PROGRESS}} --limit 200
+gh issue list --state open --label {{LABEL_BLOCKED}} --limit 200
+gh issue list --state open --label {{LABEL_HUMAN}} --limit 200
+gh issue view <N> --json state,labels,comments
+```
+
+## Mutate
+
+```sh
+# claim
+gh issue edit <N> --remove-label {{LABEL_READY}} --add-label {{LABEL_IN_PROGRESS}} && gh issue comment <N> --body "[claim] <agent-id> branch <branch>"
+# release (stepping away mid-task)
+gh issue edit <N> --remove-label {{LABEL_IN_PROGRESS}} --add-label {{LABEL_READY}} && gh issue comment <N> --body "[release] <agent-id>: <where I stopped, worktree path>"
+# done: the PR body says "Closes #<N>"; after merge verify
+gh issue view <N> --json state --jq .state   # must be CLOSED
+```
+{{else}}
+## Read and mutate
+
+Use the tracker's native queries and transitions. Keep the same four states,
+the same claim and release comments, and the same rules below.
+{{/if}}
+
+- Re-read the labels after every mutation.
+- **Merged is not closed.** Done means the issue state is `CLOSED`.
+- Close a user-facing story only when its intended user can start it from the
+  real UI in production and see the result. API-only or flag-only delivery keeps
+  the story open, with the missing screen as its next task.
+
+## Adding a task
+
+- File it with a short imperative title, the context the agent needs, and the
+  `{{LABEL_READY}}` label.
+- Follow-up work found mid-task is filed before continuing; never left as a
+  TODO in a comment.
+
+## Stories and dependencies
+
+- A story is one parent issue with at most `{{STORY_MAX_TASKS}}` tasks, on one
+  branch and one PR.
+- Declare dependencies explicitly in the body: `Depends on: #N` or `Blocked by: <id>`.
+- Prefer vertical slices (schema + API + tests for one feature) so several
+  agents can claim independently.
+
+## Agent IDs
+
+`claude-bg-<jobid>` (background session), `claude-fg-<short>` (interactive
+session), `human-<name>`. Add your own scheme for other clients.
+
+## Stale claims
+
+An `{{LABEL_IN_PROGRESS}}` issue with no PR, commit or comment for
+`{{STALE_CLAIM_HOURS}}` hours is presumed abandoned: ask on the issue first, then
+release it with a `[release-stale]` comment. Never take over active work silently.

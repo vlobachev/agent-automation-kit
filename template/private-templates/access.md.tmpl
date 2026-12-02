@@ -1,0 +1,23 @@
+# Access and consent matrix for {{PROJECT_NAME}} (local, git-ignored)
+
+No secret values are stored here. This file records what {{OWNER_ROLE}} has
+agreed the agent may do. When in doubt, the agent asks first.
+
+| System | May READ | May CHANGE | Must ASK | Never |
+|---|---|---|---|---|
+{{ACCESS_MATRIX}}
+
+Rotating or revoking any credential is always a human action.
+
+## Credentials
+
+- Store: {{CRED_STORE}}{{#if CRED_STORE_NAME}} ({{CRED_STORE_NAME}}){{/if}}
+- Injection into agent processes: {{CRED_INJECTION}}
+- Agent visibility of credentials: {{CRED_AGENT_VISIBILITY}}
+- Token scope: {{CRED_TOKEN_SCOPE}}; short-lived: {{CRED_SHORT_LIVED}}
+- Rotation: {{CRED_ROTATION}}
+- Agent identity: {{CRED_BOT_IDENTITY}}
+
+### Recommended credential setup
+
+{{CRED_RECOMMENDATIONS}}

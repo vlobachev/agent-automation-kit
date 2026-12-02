@@ -1,0 +1,44 @@
+---
+name: task-pool
+description: Read, claim, release and close task-pool items with the canonical queries in docs/agent-task-pool.md. Use when asked what work is available, in progress or stale, who holds what, whether a task is done, or before claiming, releasing or closing an item.
+---
+
+# Task pool
+
+Follow [`docs/agent-task-pool.md`](../../../docs/agent-task-pool.md) exactly.
+Tracker: `{{TRACKER}}`. State labels are mutually exclusive:
+`{{LABEL_READY}}`, `{{LABEL_IN_PROGRESS}}`, `{{LABEL_BLOCKED}}`, `{{LABEL_HUMAN}}`.
+
+## Read
+
+- Use the canonical queries from the doc, always with a high limit
+  (`--limit 200` for `gh`). A default-limit query silently stops at 30 items
+  and drifts from what others see.
+- Items labelled `{{LABEL_HUMAN}}` are not for code delivery; surface them to the user.
+- When you report counts, say when you read them. The pool moves.
+
+## Claim
+
+Only when the current user asked for tracked work (or an active, user-started
+autonomous goal covers it).
+
+```bash
+gh issue edit <N> --remove-label "{{LABEL_READY}}" --add-label "{{LABEL_IN_PROGRESS}}"
+gh issue comment <N> --body "[claim] <agent-id> @ $(date -u +%FT%TZ)"
+```
+
+Re-read the labels afterwards to confirm the swap landed. If someone else's
+`[claim]` is older than yours, release yours.
+
+## Release and stale claims
+
+- A claim with no branch, PR or comment for {{STALE_CLAIM_HOURS}} hours is stale. Ask the claimant once; with no answer, flip it back to `{{LABEL_READY}}` and comment `[release] stale claim`.
+- Pausing mid-task: leave a `[pause]` comment with the worktree path and branch.
+- Blocked: flip to `{{LABEL_BLOCKED}}` with a `Blocked by:` line; when the blocker merges, flip back.
+
+## Close
+
+- **Merged is not closed.** A PR merging does not close the item unless the tracker does it. "Done" means the item state is `CLOSED`.
+- Say "PR merged" and "task closed" as two separate facts.
+- After every merge, check right away whether the item can close; close it or name the one blocker keeping it open.
+- Follow-up work found along the way becomes a new item before you continue.

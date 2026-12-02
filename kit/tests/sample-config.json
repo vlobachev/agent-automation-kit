@@ -1,0 +1,8 @@
+{
+  "PROJECT_NAME": "example-app",
+  "PACKS": "ci-tiers,release-gitops,acceptance-review,weekly-review,adr,codex-mirror,remote-agents,infra-skills",
+  "TRACKER": "github",
+  "PROVENANCE_GATE": "yes",
+  "DEPLOY_TARGET": "gitops",
+  "CRED_STORE": "cloud-secrets-manager"
+}

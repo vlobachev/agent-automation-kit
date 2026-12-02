@@ -1,0 +1,56 @@
+# Safe merge
+
+`scripts/safe-merge.sh <PR> [--delete-branch]` is the only supported merge path
+for agents. It is **fail-closed**: anything unexpected stops the merge.
+There is no `--force` and no bypass flag.
+
+## Steps
+
+1. Refuse a PR that is not open (merged, closed, draft).
+2. Capture the head and live base SHA. When the branch is behind, run
+   `gh pr update-branch`, then wait again on the new head. A conflict stops the gate.
+3. Poll `gh pr checks` until nothing is pending. Any failed or cancelled check
+   stops it at once.
+4. Require every name in `{{REQUIRED_CHECKS}}` to appear exactly once with `pass`.
+   Absent, duplicated or skipped means refuse.
+{{#if PROVENANCE_GATE}}5. Provenance gate: refuse a PR body without a `Built by: <agent>@<version> · <model> · <skills>`
+   line naming a known agent version. Why: every change is traceable to the role that built it.
+6. Re-read head and base; any change stops the gate.
+7. Submit with `gh pr merge --{{MERGE_METHOD}} --match-head-commit <sha>`.{{else}}5. Re-read head and base; any change stops the gate.
+6. Submit with `gh pr merge --{{MERGE_METHOD}} --match-head-commit <sha>`.{{/if}}
+
+`--match-head-commit` makes GitHub itself reject the merge if the head moved
+after the gate looked.
+
+## Rules
+
+- When CI gains a required job, add its name to `{{REQUIRED_CHECKS}}` in the same PR.
+- A suspected infrastructure failure is rerun to a real green result; nothing
+  authorizes a bypass.
+- A change to the script or the gate is dry-run against a real open PR and the
+  live repository rules before it merges.
+
+## Required repository setting
+
+The gate is only fail-closed if GitHub also enforces **strict status checks**
+(branch must be up to date) or a **merge queue**. A gate that needs a repository
+setting ships together with the step that applies it. Dry-run first (prints
+the ruleset JSON, changes nothing), then apply as a repository admin.
+
+```sh
+# 1. find the ruleset id
+gh api repos/<owner>/<repo>/rulesets --jq '.[] | {id, name}'
+
+# 2. dry run: add a merge queue rule and print the result
+gh api repos/<owner>/<repo>/rulesets/<ruleset-id> | python3 -c "import json,sys;d=json.load(sys.stdin);d['rules'].append({'type':'merge_queue','parameters':{'merge_method':'{{MERGE_METHOD}}'.upper(),'grouping_strategy':'ALLGREEN','max_entries_to_build':4,'min_entries_to_merge':1,'min_entries_to_merge_wait_minutes':1,'max_entries_to_merge':5,'check_response_timeout_minutes':30}});print(json.dumps({k:d[k] for k in ('name','target','enforcement','conditions','rules','bypass_actors')},indent=2))" > ruleset-new.json && cat ruleset-new.json
+
+# 3. apply
+gh api -X PUT repos/<owner>/<repo>/rulesets/<ruleset-id> --input ruleset-new.json
+```
+
+- Merge the workflow change that adds the `merge_group` trigger first, so
+  queue runs exist before the rule is switched on.
+- Alternative without a queue: a ruleset rule `required_status_checks` with
+  `strict_required_status_checks_policy: true` and the names from `{{REQUIRED_CHECKS}}`.
+- Plans without rulesets or branch protection cannot enforce this; the script
+  then only catches honest accidents, and the docs must say so.
