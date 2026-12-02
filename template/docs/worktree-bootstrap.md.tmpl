@@ -1,0 +1,49 @@
+# Worktrees
+
+Default workflow: **feature branch in a git worktree, PR against
+`{{DEFAULT_BRANCH}}`** (see [safe-merge](safe-merge.md)). All worktrees live under
+`.claude/worktrees/` and nowhere else.
+
+## How to get a worktree
+
+| Actor | Way |
+|---|---|
+| Main Claude session | `EnterWorktree`; the `WorktreeCreate` hook creates it |
+| Spawned agent | Spawned with `isolation: "worktree"`: you START inside it. Never create or enter worktrees. If your cwd is the main checkout, stop and report to the orchestrator |
+| Human shell, CI, other clients | `scripts/wt-new.sh <slug> [base]` |
+
+## Hook-as-creator contract
+
+A configured `WorktreeCreate` hook **replaces** the harness's own creation.
+Consequences:
+
+- `worktree.symlinkDirectories` no longer applies. The hook itself must:
+  1. fetch and create the worktree under `.claude/worktrees/<name>` on a new
+     branch off fresh `origin/{{DEFAULT_BRANCH}}`;
+  2. symlink shared heavy or untracked state from the main checkout
+     (git-ignored dotenv, dependency directories);
+  3. print **only the absolute worktree path on stdout**. Anything else
+     (progress, warnings) goes to stderr, or `EnterWorktree` fails with
+     "hook succeeded but returned no worktree path".
+- Best-effort on the symlinks: a missing resource logs to stderr, never blocks creation.
+- Why: one creator, one contract; two creators drift apart.
+
+No automatic install or build in a new worktree; run them on demand. After a
+dependency-file bump, remove the symlink (not the real directory) and rebuild:
+`rm <symlink> && {{INSTALL_CMD}}`.
+
+## Finish and garbage-collect
+
+- `scripts/wt-finish.sh [--all] [--dry-run]`: removes your merged worktree and
+  branch (local and remote), prunes, returns to the main checkout. `--all`
+  covers every merged one; `--dry-run` only prints.
+- `scripts/wt-gc.sh`: sweeps stale worktrees. **Dry-run is the default**; it
+  deletes only with an explicit apply flag. It removes a worktree only when all hold:
+  - last modified outside the mtime window;
+  - working tree clean;
+  - branch merged into `{{DEFAULT_BRANCH}}`;
+  - not the current worktree.
+- **Zero-commit trap:** a branch with no commits of its own looks merged
+  (its tip is an ancestor of the base) but may be a brand-new worktree where
+  work has just begun. Merged is not dead: the mtime and clean-tree guards must also pass.
+- Paused mid-task: leave the worktree and post `[release]` on the task with its path.

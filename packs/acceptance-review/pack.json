@@ -1,0 +1,9 @@
+{
+  "id": "acceptance-review",
+  "title": "Acceptance review",
+  "description": "Final-acceptance reviewer agent plus a living rubric.",
+  "asks": [
+    "ACCEPTANCE_RUBRIC_PATH"
+  ],
+  "files-root": "files"
+}

@@ -1,0 +1,9 @@
+{
+  "id": "remote-agents",
+  "title": "Remote agents",
+  "description": "Scheduled remote routine prompts and setup script.",
+  "asks": [
+    "REMOTE_AGENT_SCHEDULE"
+  ],
+  "files-root": "files"
+}

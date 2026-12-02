@@ -1,0 +1,118 @@
+# Development approach
+
+The working method behind `AGENTS.md`. Tool-neutral. Authority and modes live in
+[agent-modes](agent-modes.md); this file does not restate them.
+
+## Cost guards (hard rules)
+
+- **No scratch PRs.** Never open a PR as scratch space (`tmp: RED evidence`,
+  probes, "do not merge", CI experiments). Each one runs full CI. RED evidence
+  is a local run on pre-change code, or the failing first push of the real PR.
+- **PR budget.** At most `{{CAP_OPEN_PRS}}` PRs open at once; a merged PR frees a
+  slot. Each PR comes from a pushed, linted, self-reviewed branch.
+  Over the cap is a course correction for next time, not a reason to idle.
+- **Never idle.** When every slice waits on an unmerged PR, start the dependent
+  slice on a local branch and rebase after the base merges, or pick independent
+  work. A dependency or budget is not a reason to stop.
+- **Agent caps.** At most `{{CAP_AGENTS}}` live agents of any type and
+  `{{CAP_IMPLEMENTERS}}` implementers at once, on disjoint files; queue the rest.
+  Each agent preloads at most `{{CAP_SKILLS_PER_AGENT}}` skills. Why: every agent
+  and skill costs context on every turn.
+- **CI budget.** Every job fits `{{CI_JOB_MINUTES}}` minutes and `{{CI_JOB_GIB}}` GiB,
+  containers included, with a hard job timeout (about twice the budget).
+  - A job that does not fit is split into parallel shards with caches, never
+    moved to a bigger runner.
+  - Every `docker run` a job starts carries `--memory`; size it from a measured
+    peak plus headroom and record unmeasured caps as such.
+  - Waiting on server-side work is not CI; schedule it on the server.
+- **Own what you start.** Stop every dev server, preview, browser and watcher
+  you launch before the session ends. Never leave a listener behind.
+- **One deliverable, one branch, one PR.** Same files means one task and one PR.
+  Batch small related changes; do not fragment them. Size limit
+  `{{PR_MAX_FILES}}` files / `{{PR_MAX_LINES}}` lines; split larger work.
+- **Cheapest capable model.** Small tier (`{{MODEL_SMALL}}`) for triage, labels,
+  typos, lookups. Mid tier (`{{MODEL_MID}}`) is the default implementer. Top tier
+  (`{{MODEL_TOP}}`, high effort) only for architecture, security or correctness
+  review, high-stakes decisions and taste-driven design. Top tier costs roughly
+  20x small; never spend it on a typo.
+- **Quiet output.** Cap stdout, write full logs to a file, read what you need.
+  A command printing 1000+ lines blinds the session.
+  ```sh
+  cmd > out.log 2>&1; tail -40 out.log
+  gh run view <run-id> --log > run.log; grep -nE 'error|FAIL' run.log | head
+  ```
+- **No polling.** Delegate waits (CI, merge, deploy) to `merge-guard`. If you
+  must poll external state, pick the interval from how fast it changes, never
+  a tight loop.
+- **Do not re-derive.** Facts already established in the session or in repo
+  canon are not looked up again.
+
+## Sprints and the release pass
+
+- Per-PR gates: CI plus the author's own checks (tests, lint, a look at the
+  changed surface, grep of tests for changed strings).
+- No heavy reviewer, QA or compliance agent runs per PR.
+- Work runs in sprints of about `{{STORY_MAX_TASKS}}` tasks. When a sprint has
+  landed on the integration environment, run ONE batched release pass over the
+  whole scope:
+  - a reviewer on risky diffs (auth, billing, data isolation, credential
+    storage, outbound network calls);
+  - one QA sweep of the integration environment, key flows included;
+  - an acceptance read of the real thing, as a user would meet it.
+- Fix the findings as one batch, then release.
+- **The human owner never discovers a defect in prod.** The release pass finds
+  it first. Prod never ships without that pass.
+
+## Method
+
+1. **Scope.** Do exactly the requested task. Out-of-scope findings are reported,
+   not started. Own the task to its end state: "update X" means X runs the
+   target version, not "PR open".
+2. **Read canon, then existing patterns**, before writing. Match surrounding
+   naming, structure and comment density.
+3. **Test first.** Observe each new or changed test fail for the expected
+   reason before relying on it (RED). For bug fixes the pre-change behavior
+   supplies RED. A test that starts green gets a deliberate known-bad mutation,
+   observed failing, then restored. Pick fixtures that hit each branch and both
+   sides of every boundary.
+4. **Smallest complete change.** Modular, no speculative abstraction, no
+   half-finished work.
+5. **Comments only for the counterintuitive.** One line saying why code that
+   looks wrong must stay. History, rationale and alternatives go in the commit,
+   PR or tracker. Never put issue or PR numbers in code, comments, logs or data.
+6. **Verify the real thing.** Focused tests first, then `{{TEST_CMD}}`,
+   `{{LINT_CMD}}` and `git diff --check`. A green suite is not proof a screen
+   or endpoint works: exercise it.
+7. **Review the whole diff** before handing over.
+8. **Ship through the gate.** `{{COMMIT_STYLE}}` commits, imperative, subject at
+   most 72 characters. Push feature branches only; never push to
+   `{{DEFAULT_BRANCH}}`, never force-push, never bypass hooks. Merge only via
+   `scripts/safe-merge.sh` on verified green CI (read the logs; pending is not
+   green). On red, fix the root cause and push again; never skip or disable.
+9. **Clean up.** Remove your own worktree and branch after merge; leave other
+   agents' alone.
+
+## Delegation
+
+- The root session decides, coordinates, integrates and reviews. Specialists
+  implement in their own worktree (`isolation: "worktree"`); a spawned agent
+  never creates or enters worktrees.
+- Brief each agent with: the end state as the acceptance criterion, the owned
+  paths, and what it must not touch. A worker summary is not proof: check the
+  diff and run the tests.
+- Parallelize only disjoint scopes. Declare real dependencies explicitly
+  (`Depends on:` / `Blocked by:`).
+- A critic dissents before a consensus ships. `merge-guard` waits for CI and merges.
+
+## Mistakes
+
+A mistake is a root-cause request, not a fix order. Trace what led to it (a
+missing rule, a stale doc, a wrong assumption), say so honestly, then fix the
+cause where it belongs: project truth in the repo via PR, personal or
+machine-local cause in agent memory. Why: patching the symptom guarantees a repeat.
+
+## Safety
+
+- Never print or commit secrets; read a secret by name only. A secret seen in
+  context is not a leak by itself: do not rotate or revoke without asking.
+- Confirmation rules: see the mode boundary in [agent-modes](agent-modes.md).

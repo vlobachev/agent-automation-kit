@@ -1,0 +1,9 @@
+{
+  "id": "adr",
+  "title": "Architecture decision records",
+  "description": "ADR directory, template and conventions.",
+  "asks": [
+    "ADR_DIR"
+  ],
+  "files-root": "files"
+}

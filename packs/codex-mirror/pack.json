@@ -1,0 +1,7 @@
+{
+  "id": "codex-mirror",
+  "title": "Codex mirror",
+  "description": "Mirror agent configuration for other coding agents from one source.",
+  "asks": [],
+  "files-root": "files"
+}

@@ -1,0 +1,9 @@
+{
+  "id": "ci-tiers",
+  "title": "CI tiers",
+  "description": "Affected-test routing, sharding and an aggregator check so CI runs only what changed.",
+  "asks": [
+    "CI_SMOKE_CMD"
+  ],
+  "files-root": "files"
+}

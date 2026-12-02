@@ -1,0 +1,171 @@
+name: release
+# OPTIONAL PACK (release-gitops). Assumes a container registry and a puller that
+# deploys whatever digest is written in a pin file in this repository. For any
+# other deploy target (PaaS, SSH, serverless, ...), keep `image` and replace the
+# `pin-dev` / `promote` steps with your own deploy call.
+#
+# Flow:
+#   green ci on the default branch -> image (build ONCE, push, record digest) -> pin-dev
+#   GitHub Release published       -> promote (existing digest, NO rebuild) behind
+#                                     the `production` environment approval -> verify live sha
+# Action versions are exact tags; pin each to a full commit SHA before relying on them.
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [{{DEFAULT_BRANCH}}]
+  release:
+    types: [published]
+permissions:
+  contents: read
+env:
+  REGISTRY_HOST: {{REGISTRY_HOST}}
+  IMAGE_NAME: {{IMAGE_NAME}}
+jobs:
+  image:
+    # Loop guard: the pin commit is pushed by the release bot and must not trigger another release.
+    if: >-
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.actor.login != vars.RELEASE_BOT_NAME
+    runs-on: {{RUNNER_LABEL}}
+    timeout-minutes: {{CI_JOB_MINUTES}}
+    outputs:
+      sha: ${{"{{"}} steps.push.outputs.sha }}
+      digest: ${{"{{"}} steps.push.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v4.2.2 # pin to a commit SHA
+        with:
+          ref: ${{"{{"}} github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - name: Build image
+        env:
+          EXPECTED_SHA: ${{"{{"}} github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          sha="$(git rev-parse HEAD)"
+          [ "${sha}" = "${EXPECTED_SHA}" ]
+          docker build --progress=plain -t "${REGISTRY_HOST}/${IMAGE_NAME}:${sha}" .
+      - name: Log in to registry
+        env:
+          REGISTRY_USER: ${{"{{"}} secrets.REGISTRY_USER }}
+          REGISTRY_PASSWORD: ${{"{{"}} secrets.REGISTRY_PASSWORD }}
+        run: printf '%s' "${REGISTRY_PASSWORD}" | docker login "${REGISTRY_HOST}" -u "${REGISTRY_USER}" --password-stdin
+      - name: Push and record the digest
+        id: push
+        run: |
+          set -euo pipefail
+          sha="$(git rev-parse HEAD)"
+          docker push "${REGISTRY_HOST}/${IMAGE_NAME}:${sha}" | tee "${RUNNER_TEMP}/push.log"
+          digest="$(grep -Eo 'digest: sha256:[0-9a-f]{64}' "${RUNNER_TEMP}/push.log" | head -n 1 | cut -d' ' -f2)"
+          [[ "${digest}" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "no digest in push output" >&2; exit 1; }
+          echo "sha=${sha}" >> "$GITHUB_OUTPUT"
+          echo "digest=${digest}" >> "$GITHUB_OUTPUT"
+          printf 'tag:    %s/%s:%s\ndigest: %s\n' "${REGISTRY_HOST}" "${IMAGE_NAME}" "${sha}" "${digest}" >> "$GITHUB_STEP_SUMMARY"
+      - name: Log out
+        if: always()
+        run: docker logout "${REGISTRY_HOST}" || true
+
+  pin-dev:
+    needs: image
+    concurrency:
+      group: release-dev
+      cancel-in-progress: false
+    runs-on: {{RUNNER_LABEL}}
+    timeout-minutes: {{CI_JOB_MINUTES}}
+    steps:
+      - uses: actions/checkout@v4.2.2 # pin to a commit SHA
+        with:
+          ref: {{DEFAULT_BRANCH}}
+          fetch-depth: 0
+          # A token allowed to push the pin commit to the default branch (see docs/release.md).
+          token: ${{"{{"}} secrets.RELEASE_PUSH_TOKEN }}
+      - name: Pin the dev digest
+        env:
+          SHA: ${{"{{"}} needs.image.outputs.sha }}
+          DIGEST: ${{"{{"}} needs.image.outputs.digest }}
+          PIN_FILE: {{DEV_PIN_FILE}}
+          RELEASE_BOT_NAME: ${{"{{"}} vars.RELEASE_BOT_NAME }}
+          RELEASE_BOT_EMAIL: ${{"{{"}} vars.RELEASE_BOT_EMAIL }}
+          BRANCH: {{DEFAULT_BRANCH}}
+        run: |
+          cp scripts/release_pin.sh "$RUNNER_TEMP/release_pin.sh"
+          bash "$RUNNER_TEMP/release_pin.sh"
+
+  promote:
+    # `published` also fires for prereleases; only a full release reaches production.
+    if: >-
+      github.event_name == 'release' &&
+      !github.event.release.prerelease &&
+      !github.event.release.draft
+    runs-on: {{RUNNER_LABEL}}
+    timeout-minutes: {{CI_JOB_MINUTES}}
+    # HUMAN APPROVAL POINT: configure required reviewers on the `production` environment.
+    environment: production
+    concurrency:
+      group: release-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4.2.2 # pin to a commit SHA
+        with:
+          ref: {{DEFAULT_BRANCH}}
+          fetch-depth: 0
+          token: ${{"{{"}} secrets.RELEASE_PUSH_TOKEN }}
+      - name: Resolve the release commit
+        id: resolve
+        env:
+          TAG: ${{"{{"}} github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          [[ "${TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "release tag must be vX.Y.Z" >&2; exit 1; }
+          git fetch --quiet --tags --force origin {{DEFAULT_BRANCH}}
+          sha="$(git rev-parse --verify "refs/tags/${TAG}^{commit}")"
+          [[ "${sha}" =~ ^[0-9a-f]{40}$ ]] || { echo "tag does not resolve to a commit" >&2; exit 1; }
+          git merge-base --is-ancestor "${sha}" origin/{{DEFAULT_BRANCH}} || { echo "::error::${TAG} (${sha}) is not on {{DEFAULT_BRANCH}}" >&2; exit 1; }
+          echo "sha=${sha}" >> "$GITHUB_OUTPUT"
+          printf 'release: %s\ncommit:  %s\n' "${TAG}" "${sha}" >> "$GITHUB_STEP_SUMMARY"
+      # No rebuild: the digest is whatever the default-branch `image` job already pushed for this commit.
+      - name: Look up the built image digest
+        id: digest
+        env:
+          SHA: ${{"{{"}} steps.resolve.outputs.sha }}
+          REGISTRY_USER: ${{"{{"}} secrets.REGISTRY_USER }}
+          REGISTRY_PASSWORD: ${{"{{"}} secrets.REGISTRY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          auth="$(mktemp "${RUNNER_TEMP}/registry-auth.XXXXXX")"
+          headers="$(mktemp "${RUNNER_TEMP}/registry-headers.XXXXXX")"
+          trap 'rm -f "${auth}" "${headers}"' EXIT
+          printf 'header = "Authorization: Basic %s"\n' "$(printf '%s:%s' "${REGISTRY_USER}" "${REGISTRY_PASSWORD}" | base64 | tr -d '\n')" > "${auth}"
+          accept='application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json'
+          curl -fsS --head --max-time 30 --config "${auth}" -H "Accept: ${accept}" -D "${headers}" -o /dev/null \
+            "https://${REGISTRY_HOST}/v2/${IMAGE_NAME}/manifests/${SHA}" || {
+              echo "::error::no image ${IMAGE_NAME}:${SHA} in the registry; release a commit that has a completed default-branch build" >&2; exit 1; }
+          digest="$(tr -d '\r' < "${headers}" | sed -n 's/^[Dd]ocker-[Cc]ontent-[Dd]igest: *//p' | head -n 1)"
+          [[ "${digest}" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "registry returned no valid digest" >&2; exit 1; }
+          echo "digest=${digest}" >> "$GITHUB_OUTPUT"
+      - name: Pin the production digest
+        id: pin
+        env:
+          SHA: ${{"{{"}} steps.resolve.outputs.sha }}
+          DIGEST: ${{"{{"}} steps.digest.outputs.digest }}
+          PIN_FILE: {{PIN_FILE}}
+          RELEASE_BOT_NAME: ${{"{{"}} vars.RELEASE_BOT_NAME }}
+          RELEASE_BOT_EMAIL: ${{"{{"}} vars.RELEASE_BOT_EMAIL }}
+          BRANCH: {{DEFAULT_BRANCH}}
+        run: |
+          cp scripts/release_pin.sh "$RUNNER_TEMP/release_pin.sh"
+          bash "$RUNNER_TEMP/release_pin.sh"
+      - name: Refuse a release older than the production pin
+        env:
+          OUTCOME: ${{"{{"}} steps.pin.outputs.outcome }}
+        run: |
+          [ "${OUTCOME}" != superseded ] || { echo "::error::a newer release is already pinned; nothing was changed" >&2; exit 1; }
+      - name: Verify the live version
+        env:
+          SHA: ${{"{{"}} steps.pin.outputs.sha }}
+          HEALTH_ENDPOINT: {{HEALTH_ENDPOINT}}
+        run: bash scripts/verify_version.sh "${SHA}"

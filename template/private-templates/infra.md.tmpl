@@ -1,0 +1,17 @@
+# Infrastructure map for {{PROJECT_NAME}} (local, git-ignored)
+
+Read this first. It lists WHAT runs WHERE and HOW it is reached, by NAME only
+(host alias, context name, tool name). No secret values are stored here.
+Never copy this file into a tracked path.
+
+| System | Role | How reached | Notes |
+|---|---|---|---|
+{{INFRA_TABLE}}
+
+## Named access handles
+
+- Production read handle: {{#if ACCESS_PROD_READ}}{{ACCESS_PROD_READ}} via `{{ACCESS_PROD_READ_NAME}}`{{else}}none{{/if}}
+- Deploy command: {{#if ACCESS_DEPLOY=agent-command}}`{{ACCESS_DEPLOY_CMD}}`{{else}}none granted{{/if}}
+- Hosted browser: {{#if ACCESS_BROWSER=hosted-url}}{{ACCESS_BROWSER_URL}}{{else}}{{ACCESS_BROWSER}}{{/if}}
+- MCP servers / memory: {{#if ACCESS_MCP=servers}}{{ACCESS_MCP_NAMES}}{{else}}none{{/if}}
+- Secrets tool or variable names: {{#if ACCESS_SECRETS}}{{ACCESS_SECRETS_NAME}}{{else}}none{{/if}}

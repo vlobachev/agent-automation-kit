@@ -1,0 +1,832 @@
+[
+  {
+    "key": "PROJECT_NAME",
+    "section": "Project",
+    "prompt": "Project name",
+    "default": "example-app",
+    "help": "Shown in the constitution and docs.",
+    "secret": false
+  },
+  {
+    "key": "PROJECT_MISSION",
+    "section": "Project",
+    "prompt": "One sentence: what does this project do and for whom?",
+    "default": "A service that helps example users do a task.",
+    "help": "Goes into AGENTS.md.",
+    "secret": false
+  },
+  {
+    "key": "NORTH_STAR",
+    "section": "Project",
+    "prompt": "North-star goal (one measurable outcome)",
+    "default": "Ship measurable user value with minimum risk of regressions.",
+    "help": "Agents settle trade-offs with this sentence.",
+    "secret": false
+  },
+  {
+    "key": "DEFAULT_BRANCH",
+    "section": "Project",
+    "prompt": "Default integration branch",
+    "default": "main",
+    "help": "Branch that PRs target.",
+    "secret": false
+  },
+  {
+    "key": "REPO_SLUG",
+    "section": "Project",
+    "prompt": "GitHub repo slug (owner/name)",
+    "default": "your-org/example-app",
+    "help": "Used in commands and docs only.",
+    "secret": false
+  },
+  {
+    "key": "OWNER_ROLE",
+    "section": "Project",
+    "prompt": "How should agents refer to the human in charge?",
+    "default": "the human owner",
+    "help": "A role, not a person's name.",
+    "secret": false
+  },
+  {
+    "key": "LANG_PRIMARY",
+    "section": "Stack",
+    "prompt": "Primary language",
+    "default": "python",
+    "help": "",
+    "choices": [
+      "python",
+      "typescript",
+      "go",
+      "rust",
+      "java",
+      "other"
+    ],
+    "secret": false
+  },
+  {
+    "key": "SRC_DIR",
+    "section": "Stack",
+    "prompt": "Source directory",
+    "default": "src",
+    "help": "",
+    "secret": false
+  },
+  {
+    "key": "TESTS_DIR",
+    "section": "Stack",
+    "prompt": "Tests directory",
+    "default": "tests",
+    "help": "",
+    "secret": false
+  },
+  {
+    "key": "INSTALL_CMD",
+    "section": "Stack",
+    "prompt": "Dependency install command",
+    "default": "pip install -r requirements.txt",
+    "help": "",
+    "secret": false
+  },
+  {
+    "key": "TEST_CMD",
+    "section": "Stack",
+    "prompt": "Test command",
+    "default": "python3 -m unittest discover",
+    "help": "Must be quiet-capable and exit non-zero on failure.",
+    "secret": false
+  },
+  {
+    "key": "LINT_CMD",
+    "section": "Stack",
+    "prompt": "Lint command",
+    "default": "ruff check .",
+    "help": "",
+    "secret": false
+  },
+  {
+    "key": "TRACKER",
+    "section": "Tracker",
+    "prompt": "Where do tasks live?",
+    "default": "github",
+    "help": "",
+    "choices": [
+      "github",
+      "jira",
+      "linear",
+      "none"
+    ],
+    "secret": false
+  },
+  {
+    "key": "STALE_CLAIM_HOURS",
+    "section": "Tracker",
+    "prompt": "Hours after which a claim with no activity is stale",
+    "default": "24",
+    "help": "",
+    "secret": false
+  },
+  {
+    "key": "LABEL_READY",
+    "section": "Tracker",
+    "prompt": "Label: ready",
+    "default": "ready",
+    "help": "",
+    "secret": false
+  },
+  {
+    "key": "LABEL_IN_PROGRESS",
+    "section": "Tracker",
+    "prompt": "Label: in progress",
+    "default": "in-progress",
+    "help": "",
+    "secret": false
+  },
+  {
+    "key": "LABEL_BLOCKED",
+    "section": "Tracker",
+    "prompt": "Label: blocked",
+    "default": "blocked",
+    "help": "",
+    "secret": false
+  },
+  {
+    "key": "LABEL_HUMAN",
+    "section": "Tracker",
+    "prompt": "Label: needs a human decision",
+    "default": "needs-human",
+    "help": "",
+    "secret": false
+  },
+  {
+    "key": "DEFAULT_MODE",
+    "section": "Authority",
+    "prompt": "Default session mode",
+    "default": "NORMAL",
+    "help": "Every session starts NORMAL. AUTONOMOUS only on an explicit request from the current user.",
+    "choices": [
+      "NORMAL"
+    ],
+    "secret": false
+  },
+  {
+    "key": "CONSERVATIVE_CONTEXT",
+    "section": "Authority",
+    "prompt": "Add the conservative-context block (narrowest literal reading, confirm before anything outward-facing)?",
+    "default": "no",
+    "help": "Enable if this project touches production or customer systems: narrowest reading of requests, no scope widening after a short go-ahead, confirm anything irreversible or outward-facing.",
+    "choices": [
+      "yes",
+      "no"
+    ],
+    "secret": false
+  },
+  {
+    "key": "CONFIRM_ACTIONS",
+    "section": "Authority",
+    "prompt": "Actions that always need explicit confirmation",
+    "default": "deleting data, external messages, deploys, credential changes, payments",
+    "help": "Comma-separated list.",
+    "secret": false
+  },
+  {
+    "key": "CAP_AGENTS",
+    "section": "Caps",
+    "prompt": "Max concurrent agents",
+    "default": "3",
+    "help": "",
+    "secret": false
+  },
+  {
+    "key": "CAP_IMPLEMENTERS",
+    "section": "Caps",
+    "prompt": "Max concurrent implementers",
+    "default": "2",
+    "help": "",
+    "secret": false
+  },
+  {
+    "key": "CAP_OPEN_PRS",
+    "section": "Caps",
+    "prompt": "Max open PRs",
+    "default": "3",
+    "help": "",
+    "secret": false
+  },
+  {
+    "key": "CAP_SKILLS_PER_AGENT",
+    "section": "Caps",
+    "prompt": "Max skills visible per agent",
+    "default": "6",
+    "help": "Each visible skill costs context every turn.",
+    "secret": false
+  },
+  {
+    "key": "STORY_MAX_TASKS",
+    "section": "Caps",
+    "prompt": "Max tasks per story",
+    "default": "6",
+    "help": "",
+    "secret": false
+  },
+  {
+    "key": "PR_MAX_FILES",
+    "section": "Caps",
+    "prompt": "Max files per PR",
+    "default": "10",
+    "help": "",
+    "secret": false
+  },
+  {
+    "key": "PR_MAX_LINES",
+    "section": "Caps",
+    "prompt": "Max changed lines per PR",
+    "default": "500",
+    "help": "",
+    "secret": false
+  },
+  {
+    "key": "MODEL_SMALL",
+    "section": "Models",
+    "prompt": "Small-tier model (triage, labels, typos)",
+    "default": "haiku",
+    "help": "Alias or full id.",
+    "secret": false
+  },
+  {
+    "key": "MODEL_MID",
+    "section": "Models",
+    "prompt": "Mid-tier model (default implementer)",
+    "default": "sonnet",
+    "help": "",
+    "secret": false
+  },
+  {
+    "key": "MODEL_TOP",
+    "section": "Models",
+    "prompt": "Top-tier model (architecture, review)",
+    "default": "opus",
+    "help": "",
+    "secret": false
+  },
+  {
+    "key": "AI_ATTRIBUTION",
+    "section": "Commits",
+    "prompt": "Add AI co-author trailers to commits?",
+    "default": "none",
+    "help": "Role provenance is separate and independent of this switch.",
+    "choices": [
+      "none",
+      "trailer"
+    ],
+    "secret": false
+  },
+  {
+    "key": "COMMIT_STYLE",
+    "section": "Commits",
+    "prompt": "Commit message style",
+    "default": "conventional",
+    "help": "",
+    "choices": [
+      "conventional",
+      "free"
+    ],
+    "secret": false
+  },
+  {
+    "key": "MERGE_METHOD",
+    "section": "Commits",
+    "prompt": "Merge method",
+    "default": "squash",
+    "help": "",
+    "choices": [
+      "squash",
+      "merge",
+      "rebase"
+    ],
+    "secret": false
+  },
+  {
+    "key": "PROVENANCE_GATE",
+    "section": "Commits",
+    "prompt": "Require a provenance line (Built by: agent@version) in PRs?",
+    "default": "yes",
+    "help": "",
+    "choices": [
+      "yes",
+      "no"
+    ],
+    "secret": false
+  },
+  {
+    "key": "CI_PROVIDER",
+    "section": "CI",
+    "prompt": "CI provider",
+    "default": "github-actions",
+    "help": "",
+    "choices": [
+      "github-actions",
+      "other",
+      "none"
+    ],
+    "secret": false
+  },
+  {
+    "key": "RUNNER_LABEL",
+    "section": "CI",
+    "prompt": "Runner label",
+    "default": "ubuntu-latest",
+    "help": "",
+    "secret": false
+  },
+  {
+    "key": "WORKFLOW_NAME",
+    "section": "CI",
+    "prompt": "Name of the workflow whose result gates merging",
+    "default": "CI",
+    "help": "",
+    "secret": false
+  },
+  {
+    "key": "REQUIRED_CHECKS",
+    "section": "CI",
+    "prompt": "Required check names (comma separated)",
+    "default": "ci / required",
+    "help": "The aggregator check that must be green to merge.",
+    "secret": false
+  },
+  {
+    "key": "SHARDS",
+    "section": "CI",
+    "prompt": "Test shards",
+    "default": "1",
+    "help": "",
+    "secret": false
+  },
+  {
+    "key": "CI_JOB_MINUTES",
+    "section": "CI",
+    "prompt": "Max minutes per CI job",
+    "default": "10",
+    "help": "",
+    "secret": false
+  },
+  {
+    "key": "CI_JOB_GIB",
+    "section": "CI",
+    "prompt": "Max memory per CI job (GiB)",
+    "default": "2",
+    "help": "",
+    "secret": false
+  },
+  {
+    "key": "POLL_SECONDS",
+    "section": "CI",
+    "prompt": "Seconds between CI status polls in scripts",
+    "default": "30",
+    "help": "",
+    "secret": false
+  },
+  {
+    "key": "MAX_POLLS",
+    "section": "CI",
+    "prompt": "Max CI status polls before giving up",
+    "default": "40",
+    "help": "",
+    "secret": false
+  },
+  {
+    "key": "SHARED_LINKS",
+    "section": "CI",
+    "prompt": "Paths symlinked into new worktrees (comma separated)",
+    "default": "node_modules,.venv",
+    "help": "Heavy directories only; never put secret files here.",
+    "secret": false
+  },
+  {
+    "key": "DEPLOY_TARGET",
+    "section": "Release",
+    "prompt": "Deploy target",
+    "default": "none",
+    "help": "",
+    "choices": [
+      "none",
+      "gitops",
+      "paas",
+      "ssh",
+      "serverless",
+      "k8s"
+    ],
+    "secret": false
+  },
+  {
+    "key": "ENVIRONMENTS",
+    "section": "Release",
+    "prompt": "Environments (comma separated, in promotion order)",
+    "default": "dev,prod",
+    "help": "",
+    "secret": false
+  },
+  {
+    "key": "HEALTH_ENDPOINT",
+    "section": "Release",
+    "prompt": "Health endpoint path",
+    "default": "/health",
+    "help": "",
+    "secret": false
+  },
+  {
+    "key": "RELEASE_TRIGGER",
+    "section": "Release",
+    "prompt": "What triggers a release?",
+    "default": "manual",
+    "help": "",
+    "choices": [
+      "manual",
+      "tag",
+      "merge-to-main"
+    ],
+    "secret": false
+  },
+  {
+    "key": "PIN_FILE",
+    "section": "Release",
+    "prompt": "Production pin file (image tag + digest written by the release workflow)",
+    "default": "deploy/prod.pin.yaml",
+    "help": "Repo-relative path; CI ignores changes to it.",
+    "secret": false
+  },
+  {
+    "key": "DEV_PIN_FILE",
+    "section": "Release",
+    "prompt": "Dev pin file",
+    "default": "deploy/dev.pin.yaml",
+    "help": "Repo-relative path.",
+    "secret": false
+  },
+  {
+    "key": "MEMORY_BACKEND",
+    "section": "Memory",
+    "prompt": "Shared memory backend",
+    "default": "none",
+    "help": "Optional; the constitution only references it.",
+    "choices": [
+      "none",
+      "custom"
+    ],
+    "secret": false
+  },
+  {
+    "key": "MEMORY_NOTE",
+    "section": "Memory",
+    "prompt": "One line on how agents should use it",
+    "default": "",
+    "help": "Only meaningful if a backend is chosen.",
+    "secret": false,
+    "infra": true
+  },
+  {
+    "key": "CHAT_LANGUAGE",
+    "section": "Language",
+    "prompt": "Language for chat replies",
+    "default": "English",
+    "help": "Committed text stays English.",
+    "secret": false
+  },
+  {
+    "key": "ACCESS_GITHUB",
+    "section": "Access",
+    "prompt": "What GitHub access are you willing to grant the agent?",
+    "default": "read-only",
+    "help": "WARNING: answers about infrastructure are written to git-ignored private/ files only. Never enter a secret value anywhere in this wizard.",
+    "choices": [
+      "read-only",
+      "issues-pr-write",
+      "merge-release"
+    ],
+    "secret": false,
+    "infra": true
+  },
+  {
+    "key": "ACCESS_SECRETS",
+    "section": "Access",
+    "prompt": "How may the agent obtain secrets it needs?",
+    "default": "none",
+    "help": "none = the agent gets no secrets; env-vars = you export them before starting the session; secrets-cli = a secrets manager CLI that you have already logged in.",
+    "choices": [
+      "none",
+      "env-vars",
+      "secrets-cli"
+    ],
+    "secret": false,
+    "infra": true
+  },
+  {
+    "key": "ACCESS_SECRETS_NAME",
+    "section": "Access",
+    "prompt": "Name the env vars or the secrets-manager tool (NAMES only, never values)",
+    "default": "",
+    "help": "WARNING: answers about infrastructure are written to git-ignored private/ files only. Example: APP_API_TOKEN, or the CLI binary name.",
+    "infra": true,
+    "secret": false
+  },
+  {
+    "key": "ACCESS_PROD_READ",
+    "section": "Access",
+    "prompt": "May the agent read production state?",
+    "default": "none",
+    "help": "WARNING: answers about infrastructure are written to git-ignored private/ files only. ssh-logs = read logs via an ssh host alias; cloud-profile = cloud read-only profile; kube-readonly = read-only kube context.",
+    "choices": [
+      "none",
+      "ssh-logs",
+      "cloud-profile",
+      "kube-readonly"
+    ],
+    "secret": false,
+    "infra": true
+  },
+  {
+    "key": "ACCESS_PROD_READ_NAME",
+    "section": "Access",
+    "prompt": "Name of the ssh host alias / cloud profile / kube context",
+    "default": "",
+    "help": "WARNING: answers about infrastructure are written to git-ignored private/ files only. Alias only, e.g. prod-readonly. No hostnames, keys or passwords.",
+    "infra": true,
+    "secret": false
+  },
+  {
+    "key": "ACCESS_DEPLOY",
+    "section": "Access",
+    "prompt": "May the agent deploy or write to production?",
+    "default": "none",
+    "help": "WARNING: answers about infrastructure are written to git-ignored private/ files only. none = never; ci-only = only by merging, CI deploys; agent-command = the agent may run one named deploy command.",
+    "choices": [
+      "none",
+      "ci-only",
+      "agent-command"
+    ],
+    "secret": false,
+    "infra": true
+  },
+  {
+    "key": "ACCESS_DEPLOY_CMD",
+    "section": "Access",
+    "prompt": "The one deploy command the agent may run",
+    "default": "",
+    "help": "WARNING: answers about infrastructure are written to git-ignored private/ files only. Only used for agent-command, e.g. make deploy.",
+    "infra": true,
+    "secret": false
+  },
+  {
+    "key": "ACCESS_BROWSER",
+    "section": "Access",
+    "prompt": "Browser / UI verification",
+    "default": "none",
+    "help": "",
+    "choices": [
+      "none",
+      "local-playwright",
+      "hosted-url"
+    ],
+    "secret": false,
+    "infra": true
+  },
+  {
+    "key": "ACCESS_BROWSER_URL",
+    "section": "Access",
+    "prompt": "Hosted browser URL (only for hosted-url)",
+    "default": "",
+    "help": "WARNING: answers about infrastructure are written to git-ignored private/ files only. ",
+    "infra": true,
+    "secret": false
+  },
+  {
+    "key": "ACCESS_MCP",
+    "section": "Access",
+    "prompt": "May the agent use MCP servers or a shared memory service?",
+    "default": "none",
+    "help": "",
+    "choices": [
+      "none",
+      "servers"
+    ],
+    "secret": false,
+    "infra": true
+  },
+  {
+    "key": "ACCESS_MCP_NAMES",
+    "section": "Access",
+    "prompt": "Names of the MCP servers / memory service allowed",
+    "default": "",
+    "help": "WARNING: answers about infrastructure are written to git-ignored private/ files only. ",
+    "infra": true,
+    "secret": false
+  },
+  {
+    "key": "INFRA_SYSTEMS",
+    "section": "Access",
+    "prompt": "What runs where? One system per line: name|role|how reached|notes",
+    "default": "",
+    "help": "WARNING: answers about infrastructure are written to git-ignored private/ files only. Enter an empty line to finish. How reached = an alias or tool name, never a secret.",
+    "infra": true,
+    "multiline": true,
+    "secret": false
+  },
+  {
+    "key": "CRED_STORE",
+    "section": "Credentials",
+    "prompt": "How do you keep credentials today?",
+    "default": "not-sure",
+    "help": "Asked, never assumed. not-sure is fine; you will get a recommendation.",
+    "choices": [
+      "env-vars",
+      "dotenv-gitignored",
+      "os-keychain",
+      "cloud-secrets-manager",
+      "self-hosted-secrets-manager",
+      "ci-secrets-only",
+      "not-sure"
+    ],
+    "secret": false,
+    "infra": true
+  },
+  {
+    "key": "CRED_STORE_NAME",
+    "section": "Credentials",
+    "prompt": "Name of the tool or store (tool name only, never a value)",
+    "default": "",
+    "help": "The CLI or product name you use, if any.",
+    "infra": true,
+    "secret": false
+  },
+  {
+    "key": "CRED_INJECTION",
+    "section": "Credentials",
+    "prompt": "How do credentials reach a process the agent runs?",
+    "default": "human-runs-privileged-steps",
+    "help": "",
+    "choices": [
+      "pre-exported-env",
+      "wrapper-command",
+      "human-runs-privileged-steps"
+    ],
+    "secret": false,
+    "infra": true
+  },
+  {
+    "key": "CRED_AGENT_VISIBILITY",
+    "section": "Credentials",
+    "prompt": "Which credentials may the agent ever see?",
+    "default": "never",
+    "help": "all is discouraged: any value the agent can read can end up in logs or transcripts.",
+    "choices": [
+      "never",
+      "dev-only",
+      "all"
+    ],
+    "secret": false,
+    "infra": true
+  },
+  {
+    "key": "CRED_TOKEN_SCOPE",
+    "section": "Credentials",
+    "prompt": "Scope of the tokens you would hand over",
+    "default": "not-sure",
+    "help": "",
+    "choices": [
+      "least-privilege",
+      "broad",
+      "not-sure"
+    ],
+    "secret": false,
+    "infra": true
+  },
+  {
+    "key": "CRED_SHORT_LIVED",
+    "section": "Credentials",
+    "prompt": "Are those tokens short-lived?",
+    "default": "not-sure",
+    "help": "",
+    "choices": [
+      "yes",
+      "no",
+      "not-sure"
+    ],
+    "secret": false,
+    "infra": true
+  },
+  {
+    "key": "CRED_ROTATION",
+    "section": "Credentials",
+    "prompt": "Who rotates or revokes credentials?",
+    "default": "human-only",
+    "help": "The agent never rotates or revokes without explicit approval.",
+    "choices": [
+      "human-only"
+    ],
+    "secret": false,
+    "infra": true
+  },
+  {
+    "key": "CRED_BOT_IDENTITY",
+    "section": "Credentials",
+    "prompt": "Which identity does the agent use for git and the tracker?",
+    "default": "not-sure",
+    "help": "",
+    "choices": [
+      "separate-bot",
+      "personal-token",
+      "not-sure"
+    ],
+    "secret": false,
+    "infra": true
+  },
+  {
+    "key": "PACKS",
+    "section": "Packs",
+    "prompt": "Optional packs to install (comma separated)",
+    "default": "",
+    "help": "ci-tiers, release-gitops, acceptance-review, weekly-review, codex-mirror, remote-agents, infra-skills, adr",
+    "secret": false
+  },
+  {
+    "key": "CI_SMOKE_CMD",
+    "section": "Packs",
+    "prompt": "Smoke test command that always runs",
+    "default": "python3 -m unittest tests.test_smoke",
+    "help": "",
+    "pack": "ci-tiers",
+    "secret": false
+  },
+  {
+    "key": "IMAGE_NAME",
+    "section": "Packs",
+    "prompt": "Container image name",
+    "default": "example-app",
+    "help": "Written into tracked workflow files; use a public registry host or leave generic.",
+    "pack": "release-gitops",
+    "secret": false
+  },
+  {
+    "key": "REGISTRY_HOST",
+    "section": "Packs",
+    "prompt": "Image registry host (lands in a tracked workflow; use a name you accept being public in the repo)",
+    "default": "registry.example.com",
+    "help": "Written into tracked workflow files; use a public registry host or leave generic.",
+    "pack": "release-gitops",
+    "secret": false
+  },
+  {
+    "key": "VERSION_ENDPOINT",
+    "section": "Packs",
+    "prompt": "Version endpoint path used to verify a release",
+    "default": "/version",
+    "help": "",
+    "pack": "release-gitops",
+    "secret": false
+  },
+  {
+    "key": "ACCEPTANCE_RUBRIC_PATH",
+    "section": "Packs",
+    "prompt": "Path of the living acceptance rubric",
+    "default": "docs/acceptance-rubric.md",
+    "help": "",
+    "pack": "acceptance-review",
+    "secret": false
+  },
+  {
+    "key": "SCORECARD_METRIC",
+    "section": "Packs",
+    "prompt": "How is the north-star metric measured?",
+    "default": "count of merged user-facing changes per week",
+    "help": "",
+    "pack": "weekly-review",
+    "secret": false
+  },
+  {
+    "key": "WEEKLY_REVIEW_DAY",
+    "section": "Packs",
+    "prompt": "Weekday of the weekly review",
+    "default": "monday",
+    "help": "",
+    "pack": "weekly-review",
+    "secret": false
+  },
+  {
+    "key": "REMOTE_AGENT_SCHEDULE",
+    "section": "Packs",
+    "prompt": "Cron schedule for the remote routine",
+    "default": "0 */6 * * *",
+    "help": "",
+    "pack": "remote-agents",
+    "secret": false
+  },
+  {
+    "key": "ADR_DIR",
+    "section": "Packs",
+    "prompt": "ADR directory",
+    "default": "docs/adr",
+    "help": "",
+    "pack": "adr",
+    "secret": false
+  }
+]

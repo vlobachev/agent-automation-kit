@@ -1,0 +1,28 @@
+#!/bin/sh
+# Leak gate (pre-commit): scans the STAGED snapshot against the generic rules
+# and the private denylist. Fails closed: no denylist configured = no commit.
+# Installed by tools/install-git-hooks.sh. See docs/PUBLISHING.md.
+set -eu
+
+root=$(git rev-parse --show-toplevel)
+scanner="$root/template/scripts/leak-scan.py"
+denylist=$(git config --get kit.leakDenylist || true)
+
+if [ ! -f "$scanner" ]; then
+  echo "leak-gate: scanner missing at template/scripts/leak-scan.py" >&2
+  exit 1
+fi
+if [ -z "$denylist" ] || [ ! -f "$denylist" ]; then
+  echo "leak-gate: no denylist configured. Run tools/install-git-hooks.sh --denylist <file>" >&2
+  exit 1
+fi
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT INT TERM
+git checkout-index -a --prefix="$tmp/"
+
+if ! python3 -I "$scanner" --denylist "$denylist" --require-denylist "$tmp"; then
+  echo "leak-gate: COMMIT BLOCKED. Replace the flagged values with placeholders" >&2
+  echo "           (matches are masked; paths above are relative to the staged snapshot)." >&2
+  exit 1
+fi

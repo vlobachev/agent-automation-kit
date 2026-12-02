@@ -1,0 +1,58 @@
+# Release flow (optional pack: release-gitops)
+
+> Optional. Assumes a container registry and a puller that deploys whatever
+> digest a pin file in this repo names. For other deploy targets, replace the
+> `pin-dev` and `promote` jobs in `.github/workflows/release.yml` with your own
+> deploy step; the rest (build once, tag from the default branch, human gate,
+> verify live version) still applies.
+
+## Principle
+
+Build once, promote the same bytes. Production never rebuilds: it receives the
+digest that was already built from the exact commit, so what was tested is what ships.
+
+## Flow
+
+1. A PR merges; `ci` is green on the default branch.
+2. `image` builds `{{IMAGE_NAME}}:<sha>`, pushes it and records its digest.
+3. `pin-dev` writes `{{DEV_PIN_FILE}}` (`tag` = sha, `digest`) with `scripts/release_pin.sh`.
+   Your puller deploys dev from that file.
+4. A human cuts a release: `scripts/release_cut.sh minor` shows the plan (dry run);
+   `scripts/release_cut.sh minor --apply` publishes a GitHub Release `vX.Y.Z`.
+   The target must be on the default branch; an optional `scripts/release_gate.sh <sha>`
+   (for example "e2e on dev passed for this sha") can refuse it.
+5. **Human approval point:** the `promote` job targets the `production`
+   environment. GitHub pauses it until a required reviewer approves.
+6. `promote` resolves the tag to a commit, requires it to be on the default branch,
+   looks up the existing digest in the registry (no rebuild), and pins it in
+   `{{PIN_FILE}}`. A release older than the current pin is refused, never rolled back.
+7. `scripts/verify_version.sh` polls `{{HEALTH_ENDPOINT}}` for up to 10 minutes until it
+   reports the released sha; otherwise the job fails.
+
+## Loop guard
+
+The pin commit is pushed by the release bot. `ci` ignores the pin files via
+`paths-ignore`, and `image` skips runs started by `RELEASE_BOT_NAME`, so a pin
+commit never triggers another release.
+
+## One-time setup
+
+- Environment `production` with required reviewers (the approval gate).
+- Secrets: `REGISTRY_USER`, `REGISTRY_PASSWORD`, `RELEASE_PUSH_TOKEN`
+  (a token that may push the pin commit to the default branch; scope it to this repo,
+  contents write only).
+- Variables: `RELEASE_BOT_NAME`, `RELEASE_BOT_EMAIL` (identity of the pin commit).
+- Pin files exist on the default branch with this shape:
+
+  ```yaml
+  # Written by the release workflow. Do not edit by hand.
+  image:
+    tag: "<40-hex commit sha>"
+    digest: "sha256:<64 hex>"
+  ```
+- Allow the push token or app to bypass the default-branch protection for pin commits only.
+
+## Rollback
+
+Release a new patch from the previous good commit, or revert and release. The
+pin script refuses to move the pin to an older commit by design.

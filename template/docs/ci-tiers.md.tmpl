@@ -1,0 +1,52 @@
+# CI tiers
+
+Fast feedback on every PR, full proof where it is cheap to be wrong.
+
+## What runs where
+
+- **Pull request (fast tier):** only the tests the diff can affect, plus a fixed
+  smoke set (app starts, core paths, schema check, quality limits).
+- **Full suite:** push to `{{DEFAULT_BRANCH}}`, a nightly run, the `full-ci`
+  label, manual dispatch and `merge_group`.
+- **Nothing:** a diff touching only inert paths (docs, root `*.md`, assets) skips
+  the heavy work but still reports.
+- Why: a PR run no longer proves the whole suite, so full runs gate the default
+  branch instead of every PR.
+
+## Required checks
+
+- Check names are fixed and **always report**, even when the job has no work.
+  A required check that never reports blocks every PR forever.
+- An **aggregator job** is the single required check; it depends on all shards
+  and tiers. Sharding can then change freely without editing branch rules.
+- The merge gate lists the required names in `{{REQUIRED_CHECKS}}`; absent or
+  skipped means fail closed ([safe-merge](safe-merge.md)).
+
+## Affected-test routing
+
+- A router compares the PR merge-base with its head, **including deleted paths**,
+  and selects tests by static import scan: a changed module selects every test
+  importing it, transitively. A changed test selects itself.
+- Always selected: `tests/test_<module>*` for a changed `<module>`.
+- Run the full suite instead when the change touches: test config or shared
+  fixtures, dependency manifests, build files, CI config, the router itself, or
+  any unmappable or unknown path.
+- **Fail closed:** a routing error, unreadable source, empty comparison or
+  malformed event selects the full suite, never nothing.
+- Known blind spot: behavior reached only through the running app (e.g. a
+  template whose page no test imports). The smoke set and the full run are the backstop.
+
+## Budget and sharding
+
+- Every job fits `{{CI_JOB_MINUTES}}` minutes and `{{CI_JOB_GIB}}` GiB, containers
+  included (`--memory`), with a hard job timeout. Why: budgets keep CI cheap and predictable.
+- A job that does not fit is split into shards of at least 2-3 minutes each
+  (setup costs 30-60 s) with caches; never moved to a bigger runner.
+- Shard count: `{{SHARDS}}`. Run on `{{RUNNER_LABEL}}`.
+- Record real wall time and peak memory per run; budgets are measured, not guessed.
+
+## Fork guard
+
+- Code from forks never runs on self-hosted runners; fork PRs use hosted runners
+  or wait for a maintainer to relabel.
+- Why: a self-hosted runner executing untrusted code is remote code execution on your network.

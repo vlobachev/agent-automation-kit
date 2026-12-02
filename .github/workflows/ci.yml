@@ -1,14 +1,7 @@
-name: CI
+name: ci
 
-# Minimal, self-validating CI for this template repo.
-# It lints the kit's own shell scripts so contributor changes can't
-# silently break the automation (install-skills, safe-merge, worktree
-# bootstrap). Ubuntu runners ship shellcheck, so no third-party action
-# is required. It also validates agent/skill YAML frontmatter and
-# settings.json so a malformed `skills:` list or bad JSON doesn't ship
-# silently into every repo that copies this kit — see
-# docs/skills-and-agents.md. Extend this with your project's real
-# build/test jobs.
+# The kit's own CI. Only generic leak rules run here: the private denylist gate
+# runs locally (git hooks) and at publish time (tools/publish-public.sh).
 
 on:
   push:
@@ -20,37 +13,65 @@ permissions:
 
 jobs:
   shellcheck:
-    name: shellcheck
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - name: Lint tracked shell scripts
         run: |
           set -euo pipefail
           mapfile -t scripts < <(git ls-files '*.sh')
-          if [ ${#scripts[@]} -eq 0 ]; then
-            echo "No shell scripts tracked — nothing to lint."
-            exit 0
-          fi
-          printf 'Linting %d script(s):\n' "${#scripts[@]}"
-          printf '  %s\n' "${scripts[@]}"
+          [ ${#scripts[@]} -gt 0 ] || exit 0
           shellcheck -S warning "${scripts[@]}"
 
-  hook-policy-tests:
-    name: hook-policy-tests
+  unit-tests:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - name: Test deterministic guardrail hooks
-        run: python3 -m unittest discover -s tests -v
+      - name: Run unit tests
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s template/tests
+          python3 -m unittest discover -s kit/tests
+          for d in packs/*/files/tests; do
+            [ -d "$d" ] && python3 -m unittest discover -s "$d"
+          done
+          bash tools/test-publish.sh
 
-  validate-frontmatter:
-    name: validate-frontmatter
+  leak-scan:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - name: Validate agent/skill frontmatter + settings.json
+      - name: Generic leak scan
+        run: python3 -I template/scripts/leak-scan.py .
+
+  e2e-render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Render the kit into a sample project
+        run: python3 kit/init.py --target "$RUNNER_TEMP/proj" --config kit/tests/sample-config.json --yes
+      - name: Validate the rendered project
+        working-directory: ${{ runner.temp }}/proj
         run: |
           set -euo pipefail
           pip install --quiet pyyaml
+          git init --quiet
           python3 scripts/validate-frontmatter.py
+          python3 -m unittest discover -s tests
+          rm -rf private
+          python3 scripts/leak-scan.py .
+
+  required:
+    name: ci / required
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    if: always()
+    needs: [shellcheck, unit-tests, leak-scan, e2e-render]
+    steps:
+      - name: All jobs must succeed
+        run: |
+          [ "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}" = "false" ]
